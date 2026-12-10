@@ -1,0 +1,29 @@
+name: CI — Lint, Dry-Run Tests & ML Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-and-tests:
+    name: Lint & Dry-Run Test Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          python-version: "3.12"
+
+      - name: Sync dependencies
+        run: uv sync --frozen --all-groups || uv sync --all-groups
+
+      - name: Run Ruff linter
+        run: uv run ruff check src tests scripts
+
+      - name: Run dry-run unit & integration tests
+        run: uv run pytest tests/ -m "not privileged" -v --tb=short

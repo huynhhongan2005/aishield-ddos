@@ -1,0 +1,50 @@
+# Declarative Mitigation & Approval Policies
+# Enforces proportional defense, anti-UDP-spoofing guardrails, and HITL defaults.
+
+defaults:
+  hitl_require_approval_for_rate_limit: true
+  hitl_require_approval_for_block_ip: false
+  min_sustained_windows: 2
+  udp_auto_block_enabled: false  # Mitigate UDP IP spoofing risk: prefer per-source rate_limit_port unless operator confirms
+
+policies:
+  - id: "POL-001"
+    name: "Concentrated HTTP Flood IP Drop"
+    attack_type: "HTTP_FLOOD"
+    min_top_ip_share: 0.45
+    action: "block_ip"
+    protocol: "tcp"
+    ttl_seconds: 300
+    requires_hitl: false
+
+  - id: "POL-002"
+    name: "Distributed HTTP Flood Per-Source Rate Limit"
+    attack_type: "DISTRIBUTED_FLOOD"
+    action: "rate_limit_port"
+    protocol: "tcp"
+    port: 8080
+    rate: "25/sec"
+    burst: 40
+    hashlimit_mode: "srcip"
+    requires_hitl: true
+
+  - id: "POL-003"
+    name: "UDP Volumetric Flood Anti-Spoof Rate Limit"
+    attack_type: "UDP_FLOOD"
+    action: "rate_limit_port"
+    protocol: "udp"
+    port: 9090
+    rate: "30/sec"
+    burst: 50
+    hashlimit_mode: "srcip"
+    requires_hitl: true
+
+  - id: "POL-004"
+    name: "Sustained Verified Single-Source UDP Block"
+    attack_type: "UDP_FLOOD"
+    min_top_ip_share: 0.80
+    min_sustained_windows: 4
+    action: "block_ip"
+    protocol: "udp"
+    ttl_seconds: 180
+    requires_hitl: true

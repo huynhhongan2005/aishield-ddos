@@ -1,0 +1,48 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment & runtime state
+.env
+*.sock
+/run/
+runtime_state/
+*.log
+*.pid
+
+# Trained ML artifacts (reproducible via `make train`)
+models/*.joblib
+models/eval_metrics.json
+models/baseline_stats.json
+
+# LaTeX build artifacts
+docs/report/build/
+docs/report/*.aux
+docs/report/*.bbl
+docs/report/*.bcf
+docs/report/*.blg
+docs/report/*.fdb_latexmk
+docs/report/*.fls
+docs/report/*.lof
+docs/report/*.log
+docs/report/*.lot
+docs/report/*.out
+docs/report/*.run.xml
+docs/report/*.synctex.gz
+docs/report/*.toc
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

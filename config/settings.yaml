@@ -1,0 +1,54 @@
+system:
+  name: "AIShield DDoS"
+  version: "0.1.0"
+  environment: "lab"
+  log_level: "INFO"
+
+lab_network:
+  bridge_name: "br-cloud"
+  subnet_cidr: "10.200.0.0/24"
+  gateway_ip: "10.200.0.1"
+  victim_ns: "ns-victim"
+  victim_ip: "10.200.0.10"
+  victim_http_port: 8080
+  victim_udp_port: 9090
+  client_ns: "ns-client"
+  client_ip: "10.200.0.20"
+  attacker_ns: "ns-attacker"
+  attacker_ips:
+    - "10.200.0.50"
+    - "10.200.0.51"
+    - "10.200.0.52"
+    - "10.200.0.53"
+    - "10.200.0.54"
+
+control_plane:
+  bind_host: "127.0.0.1"
+  dashboard_port: 8000
+  mcp_port: 8100
+  analyzer_port: 9101
+  planner_port: 9102
+  approval_port: 9103
+  helper_socket: "/run/aishield/fw-helper.sock"
+
+telemetry:
+  window_seconds: 1.0
+  sub_window_ms: 100
+  top_sources_limit: 10
+  poll_interval_seconds: 1.0
+
+ml:
+  model_path: "models/ddos_iforest.joblib"
+  baseline_stats_path: "models/baseline_stats.json"
+  eval_metrics_path: "models/eval_metrics.json"
+  anomaly_score_threshold: -0.05
+  sustained_windows_required: 2
+  alert_cooldown_seconds: 15.0
+  freeze_baseline_during_attack: true
+
+firewall:
+  binary: "/usr/sbin/iptables-nft"
+  chain_name: "AISHIELD_DDOS"
+  comment_prefix: "aishield:"
+  default_block_ttl_seconds: 300
+  state_store_path: "runtime_state/firewall_rules.json"

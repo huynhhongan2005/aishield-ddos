@@ -1,0 +1,30 @@
+name: Build LaTeX Report PDF
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/report/**"
+      - ".github/workflows/docs-pdf.yml"
+  workflow_dispatch:
+
+jobs:
+  build-pdf:
+    name: Compile Academic Report (LaTeX -> PDF)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile LaTeX document
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          working_directory: docs/report
+          args: -pdf -interaction=nonstopmode -halt-on-error -outdir=build
+
+      - name: Upload compiled PDF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AIShield-DDoS-Group-Report-PDF
+          path: docs/report/build/main.pdf

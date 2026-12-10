@@ -1,0 +1,32 @@
+\section{Introduction, Purpose, and Scope}
+
+\subsection{System Environment Summary}
+\begin{table}[h!]
+\centering
+\caption{Experimental System Resources and Configuration}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Parameter} & \textbf{Specification} \\
+\midrule
+OS \& Kernel & Ubuntu 26.04.1 LTS (WSL2 Linux Kernel 6.6.87.2) \\
+Network Topology & Isolated Linux Namespaces (\texttt{br-cloud}: \texttt{10.200.0.0/24}) \\
+Source / Target IPs & Legitimate: \texttt{10.200.0.20}, Attacker: \texttt{10.200.0.50--54}, Target: \texttt{10.200.0.10} \\
+Attack Vectors & HTTP Flood (\texttt{:8080/tcp}), UDP Flood (\texttt{:9090/udp}), Distributed Flood \\
+Language \& Stack & Python 3.12, FastAPI, MCP Python SDK v2, A2A 1.0 JSON-RPC, Chart.js \\
+AI Technology & Local ML -- \texttt{scikit-learn} Isolation Forest + Baseline Deviation Indicators \\
+Kernel Firewall & Linux Netfilter \texttt{iptables-nft} (\texttt{DROP}, \texttt{hashlimit}, rule comments)~\cite{netfilter_iptables} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Purpose of Study}
+This study designs, implements, and empirically verifies a hybrid cloud DDoS mitigation platform combining local Machine Learning traffic analysis with deterministic Linux kernel firewall enforcement via MCP v2 and A2A 1.0 protocols.
+
+\subsection{Scope of Survey}
+\begin{itemize}
+    \item Provisioning an isolated Linux network namespace lab with real HTTP and UDP flood generation.
+    \item Building split network-layer and application-layer sliding-window telemetry.
+    \item Training and evaluating a local Isolation Forest anomaly detector with baseline deviation indicators and attack classification.
+    \item Implementing protocol-compliant A2A 1.0 agents, a 5-category action-aware policy gate with Human-in-the-Loop (HITL), an unprivileged MCP v2 server, and a narrow privileged \texttt{iptables-nft} helper.
+    \item Delivering real-time SOC visualization proving legitimate client recovery under kernel enforcement.
+\end{itemize}

@@ -1,0 +1,83 @@
+\documentclass[11pt,a4paper]{article}
+
+\input{preamble}
+
+\begin{document}
+
+% =========================================================================
+% CAN THO UNIVERSITY (CICT) DOUBLE-BORDER COVER PAGE
+% =========================================================================
+\begin{titlepage}
+    \begin{tikzpicture}[remember picture, overlay]
+        \draw[line width=1.5pt] ($(current page.north west)+(1.8cm,-1.8cm)$)
+            rectangle ($(current page.south east)+(-1.8cm,1.8cm)$);
+        \draw[line width=0.6pt] ($(current page.north west)+(1.95cm,-1.95cm)$)
+            rectangle ($(current page.south east)+(-1.95cm,1.95cm)$);
+    \end{tikzpicture}
+
+    \centering
+    \vspace*{-0.2cm}
+    {\fontsize{13pt}{16pt}\selectfont \textbf{MINISTRY OF EDUCATION AND TRAINING}}\\[0.25cm]
+    {\fontsize{14pt}{18pt}\selectfont \textbf{CAN THO UNIVERSITY}}\\[0.2cm]
+    {\fontsize{13pt}{16pt}\selectfont \textbf{COLLEGE OF INFORMATION AND COMMUNICATION TECHNOLOGY}}\\[0.35cm]
+    \rule{0.82\textwidth}{1pt}\\[0.8cm]
+
+    \IfFileExists{figures/logo.png}{%
+        \includegraphics[width=2.8cm]{figures/logo.png}\\[0.9cm]
+    }{%
+        \vspace{2.5cm}
+    }
+
+    {\fontsize{13pt}{16pt}\selectfont \textbf{2026 ESSENTIAL NETWORK SECURITY}}\\[0.2cm]
+    {\fontsize{11pt}{14pt}\selectfont \textbf{GROUP PROJECT REPORT -- TOPIC 2}}\\[0.35cm]
+    \rule{0.82\textwidth}{1pt}\\[1.1cm]
+
+    {\fontsize{16pt}{22pt}\selectfont \textbf{AI + LEGACY HYBRID SECURITY SYSTEM FOR CLOUD DDoS MITIGATION WITH VISUALIZATION}}\\[0.45cm]
+    {\fontsize{11pt}{15pt}\selectfont \textit{Local Machine Learning, Model Context Protocol (MCP v2), Agent-to-Agent (A2A 1.0) Orchestration, and Linux Kernel iptables-nft Enforcement}}\\[0.6cm]
+    \rule{0.82\textwidth}{1pt}\\[1.8cm]
+
+    \begin{minipage}{0.88\textwidth}
+        \begin{tabular}{@{}p{0.58\textwidth}p{0.42\textwidth}@{}}
+            \textbf{Project Authors} & \textbf{Supervisor} \\[0.15cm]
+            {[Author 1 -- Student ID]} & {[Supervisor Name]} \\[0.1cm]
+            {[Author 2 -- Student ID]} & CICT -- Can Tho University \\[0.1cm]
+            {[Author 3 -- Student ID]} & \\
+        \end{tabular}
+    \end{minipage}
+
+    \vfill
+    {\fontsize{11pt}{14pt}\selectfont \textbf{Can Tho, December 2026}}
+\end{titlepage}
+
+% =========================================================================
+% FRONT MATTER
+% =========================================================================
+\pagenumbering{roman}
+\input{sections/00_frontmatter}
+
+\newpage
+\tableofcontents
+\newpage
+\listoffigures
+\listoftables
+
+% =========================================================================
+% MAIN CONTENT
+% =========================================================================
+\newpage
+\pagenumbering{arabic}
+
+\input{sections/01_introduction}
+\input{sections/02_architecture}
+\input{sections/03_implementation}
+\input{sections/04_experiments}
+\input{sections/05_problems_solutions}
+
+% =========================================================================
+% REFERENCES
+% =========================================================================
+\newpage
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
