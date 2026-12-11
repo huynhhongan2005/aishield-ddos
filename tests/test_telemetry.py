@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
+from aishield.telemetry.collector import read_proc_net_dev
 from aishield.telemetry.schemas import (
     AppTelemetry,
     ClientProbeReport,
@@ -56,3 +59,26 @@ def test_telemetry_schema_bounds_validation() -> None:
 
     with pytest.raises(ValidationError):
         NetworkTelemetry(src_ip_entropy_norm=1.2)
+
+
+def test_read_proc_net_dev_parses_non_loopback_and_specific_interface(
+    tmp_path: Path,
+) -> None:
+    sample = (
+        "Inter-|   Receive                                                |  Transmit\n"
+        " face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets\n"
+        "    lo: 10000      100    0    0    0     0          0         0  10000      100\n"
+        "  eth0: 5000        50    0    0    0     0          0         0   1200       10\n"
+        "veth-vic: 2500      25    0    0    0     0          0         0    800        8\n"
+    )
+    proc_file = tmp_path / "net_dev"
+    proc_file.write_text(sample, encoding="utf-8")
+
+    assert read_proc_net_dev(proc_file) == (7500, 75)
+    assert read_proc_net_dev(proc_file, interface="veth-vic") == (2500, 25)
+    assert read_proc_net_dev(proc_file, interface="missing0") is None
+
+
+def test_read_proc_net_dev_returns_none_when_missing(tmp_path: Path) -> None:
+    missing = tmp_path / "does_not_exist"
+    assert read_proc_net_dev(missing) is None
