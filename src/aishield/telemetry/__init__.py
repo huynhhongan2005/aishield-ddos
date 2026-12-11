@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from aishield.telemetry.collector import TelemetryCollector, read_proc_net_dev
 from aishield.telemetry.schemas import (
     AppTelemetry,
     ClientProbeReport,
@@ -15,5 +16,7 @@ __all__ = [
     "ClientProbeReport",
     "NetworkTelemetry",
     "SourceStat",
+    "TelemetryCollector",
     "TelemetrySnapshot",
+    "read_proc_net_dev",
 ]
