@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import socket
+import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -379,3 +381,25 @@ async def test_target_udp_server_records_datagrams(tmp_path: Path) -> None:
     finally:
         sock.close()
         transport.close()
+
+
+def test_target_server_module_runs_without_runpy_warning() -> None:
+    from aishield.telemetry import create_target_app as exported_create_app
+
+    assert exported_create_app is create_target_app
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-W",
+            "error::RuntimeWarning",
+            "-m",
+            "aishield.telemetry.target_server",
+            "--help",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0
+    assert "RuntimeWarning" not in result.stderr
