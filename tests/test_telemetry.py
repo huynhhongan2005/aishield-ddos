@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import socket
 import threading
 from pathlib import Path
 
+import httpx
 import pytest
 from pydantic import ValidationError
 
@@ -16,6 +19,7 @@ from aishield.telemetry.schemas import (
     SourceStat,
     TelemetrySnapshot,
 )
+from aishield.telemetry.target_server import create_target_app, start_udp_server
 
 
 def test_telemetry_snapshot_serialization() -> None:
@@ -324,3 +328,54 @@ def test_collector_validation_clamping_and_top_sources_limit(tmp_path: Path) -> 
     snap = collector.snapshot()
     assert [s.ip for s in snap.network.top_sources] == ["10.200.0.51", "10.200.0.52"]
     assert [s.packets for s in snap.network.top_sources] == [2, 2]
+
+
+async def test_target_http_routes_and_internal_exclusion(tmp_path: Path) -> None:
+    collector = TelemetryCollector(proc_net_dev_path=tmp_path / "missing")
+    app = create_target_app(collector)
+    transport = httpx.ASGITransport(app=app)
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r1 = await client.get("/api/data")
+        r2 = await client.get("/api/data")
+        r3 = await client.get("/health")
+        assert r1.status_code == 200
+        assert r2.status_code == 200
+        assert r3.status_code == 200
+
+        probe_payload = {
+            "client_ip": "10.200.0.20",
+            "status_code": 200,
+            "latency_ms": 2.4,
+            "healthy": True,
+        }
+        probe_resp = await client.post("/internal/client-probe", json=probe_payload)
+        assert probe_resp.status_code == 200
+
+        for _ in range(3):
+            snap_resp = await client.get("/internal/telemetry")
+            assert snap_resp.status_code == 200
+
+    snap_data = snap_resp.json()
+    assert snap_data["network"]["http_rps"] == pytest.approx(3.0)
+    assert snap_data["app"]["status_counts"] == {"200": 3}
+    assert snap_data["app"]["active_connections"] == 0
+    assert snap_data["client_probe"]["client_ip"] == "10.200.0.20"
+
+
+async def test_target_udp_server_records_datagrams(tmp_path: Path) -> None:
+    collector = TelemetryCollector(proc_net_dev_path=tmp_path / "missing")
+    transport, _protocol = await start_udp_server("127.0.0.1", 0, collector)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        bound_host, bound_port = transport.get_extra_info("sockname")
+        for _ in range(5):
+            sock.sendto(b"aishield-udp-payload", (bound_host, bound_port))
+        await asyncio.sleep(0.05)
+
+        snap = collector.snapshot()
+        assert snap.network.udp_pps >= 5.0
+        assert snap.network.bytes_per_sec >= 100.0
+    finally:
+        sock.close()
+        transport.close()
