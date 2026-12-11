@@ -40,6 +40,7 @@ docs/report/*.out
 docs/report/*.run.xml
 docs/report/*.synctex.gz
 docs/report/*.toc
+docs/superpowers
 
 # OS & IDE
 .DS_Store
