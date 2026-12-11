@@ -31,9 +31,9 @@ git checkout -b feat/<track>-<short-topic>
 ```
 
 Suggested branch naming by technical track (see [`docs/TASKS.md`](docs/TASKS.md)):
-* **Track A (Lab, Kernel Firewall & MCP v2):** `feat/p1-network-namespaces-lab`, `feat/p4-iptables-helper`, `feat/p4-mcp-v2-server`
-* **Track B (Telemetry, Traffic Scripts & Local ML):** `feat/p2-target-telemetry`, `feat/p2-traffic-scripts`, `feat/p3-local-ml-detector`
-* **Track C (A2A 1.0, Policy Gate & SOC Dashboard):** `feat/p5-a2a-protocol`, `feat/p5-agents-policy-gate`, `feat/p6-soc-dashboard`
+* **Track A (Lab, Kernel Firewall & MCP v2):** `feat/p1-network-namespaces-lab`, `feat/p4-iptables-helper-tier3`, `feat/p4-mcp-v2-server`
+* **Track B (Telemetry, Traffic Scripts & Local ML):** `feat/p2-target-service-telemetry`, `feat/p2-traffic-attack-scripts`, `feat/p3-local-ml-detector`
+* **Track C (A2A 1.0, Policy Gate & SOC Dashboard):** `feat/p5-a2a-protocol-layer`, `feat/p5-security-agents-policy-gate`, `feat/p6-soc-websocket-dashboard`
 
 Keep changes scoped to the active track unless coordinating shared schema updates in `config/` or `src/aishield/config.py`.
 
