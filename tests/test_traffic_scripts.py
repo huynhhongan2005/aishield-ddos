@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -11,7 +13,7 @@ import httpx
 import pytest
 
 from aishield.telemetry.collector import TelemetryCollector
-from aishield.telemetry.target_server import create_target_app
+from aishield.telemetry.target_server import create_target_app, start_udp_server
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 
@@ -235,3 +237,68 @@ async def test_http_flood_validation_and_partial_setup_cleanup() -> None:
 
     assert len(created) == 1
     assert created[0].closed is True
+
+
+async def test_udp_flood_records_datagrams_on_target_server(tmp_path: Path) -> None:
+    mod = _load_script_module("launch_attack.py")
+    collector = TelemetryCollector(proc_net_dev_path=tmp_path / "missing")
+    transport, _protocol = await start_udp_server("127.0.0.1", 0, collector)
+    try:
+        bound_host, bound_port = transport.get_extra_info("sockname")
+        summary = await asyncio.to_thread(
+            mod.run_udp_flood,
+            target_host=bound_host,
+            target_port=bound_port,
+            source_ips=["127.0.0.1"],
+            duration_seconds=2.0,
+            pps=0.0,
+            payload_size=64,
+            max_packets=15,
+            bind_source=True,
+        )
+
+        deadline = asyncio.get_running_loop().time() + 1.0
+        snap = collector.snapshot()
+        while snap.network.udp_pps < 15.0 and asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(0.02)
+            snap = collector.snapshot()
+
+        assert summary.mode == "udp-flood"
+        assert summary.requests_sent == 15
+        assert summary.succeeded == 15
+        assert summary.failed == 0
+        assert snap.network.udp_pps >= 15.0
+        assert snap.network.bytes_per_sec >= 960.0
+    finally:
+        transport.close()
+
+
+def test_udp_flood_validation_guards() -> None:
+    mod = _load_script_module("launch_attack.py")
+    with pytest.raises(ValueError, match="source_ips"):
+        mod.run_udp_flood("127.0.0.1", 9090, [])
+    with pytest.raises(ValueError, match="duration_seconds"):
+        mod.run_udp_flood("127.0.0.1", 9090, ["127.0.0.1"], duration_seconds=0.0)
+    with pytest.raises(ValueError, match="pps"):
+        mod.run_udp_flood("127.0.0.1", 9090, ["127.0.0.1"], pps=-1.0)
+    with pytest.raises(ValueError, match="payload_size"):
+        mod.run_udp_flood("127.0.0.1", 9090, ["127.0.0.1"], payload_size=0)
+    with pytest.raises(ValueError, match="max_packets"):
+        mod.run_udp_flood("127.0.0.1", 9090, ["127.0.0.1"], max_packets=0)
+
+
+def test_launch_attack_cli_parser_and_help() -> None:
+    mod = _load_script_module("launch_attack.py")
+    for mode in ("http-flood", "distributed-http", "udp-flood", "distributed-udp"):
+        args = mod.build_parser().parse_args(["--mode", mode, "--no-bind-source"])
+        assert args.mode == mode
+        assert args.bind_source is False
+
+    for script_name in ("run_legit_client.py", "launch_attack.py"):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPTS_DIR / script_name), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 0
