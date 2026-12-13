@@ -374,6 +374,8 @@ def resolve_mcp_client(
     mcp_url: str | None = None,
 ) -> FirewallMCPClientProtocol:
     """Import Track A's FirewallMCPClient when available; allow dry-run fallback only in dry_run."""
+    if settings.firewall_mode == "dry_run" and mcp_url is None:
+        return DryRunFirewallMCPClient()
     url = mcp_url or (
         f"http://{settings.control_plane.bind_host}:{settings.control_plane.mcp_port}/mcp"
     )
