@@ -1,12 +1,14 @@
-"""Unit tests for Track B PR 3 feature extractor, classifier, and local ML detector."""
+"""Unit tests for Track B PR 3 ML pipeline and AnalyzerAgent."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import subprocess
 import sys
 from pathlib import Path
 
+import httpx
 import joblib
 import numpy as np
 import pytest
@@ -16,6 +18,19 @@ from sklearn.exceptions import NotFittedError
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from aishield.a2a import (
+    A2AClient,
+    A2AServer,
+    AgentCard,
+    DataPart,
+    MessageRole,
+    SupportedInterface,
+    TaskOutcome,
+    TaskState,
+    ThreatAlertPayload,
+)
+from aishield.agents.analyzer_agent import create_analyzer_agent
+from aishield.config import AppSettings
 from aishield.ml.classifier import classify_attack
 from aishield.ml.detector import (
     BaselineStats,
@@ -749,3 +764,334 @@ def test_trainer_jsonl_roundtrip_and_validation(tmp_path: Path) -> None:
             eval_metrics_path=metrics_path,
             eval_jsonl=tmp_path / "missing.jsonl",
         )
+
+
+async def test_analyzer_agent_sustained_window_cooldown_and_a2a_alert() -> None:
+    received_alerts: list[ThreatAlertPayload] = []
+
+    async def fake_planner_handler(task, message) -> TaskOutcome:  # type: ignore[no-untyped-def]
+        received_alerts.append(message.extract_payload(ThreatAlertPayload))
+        return TaskOutcome(state=TaskState.COMPLETED)
+
+    planner_card = AgentCard(
+        name="MockPlanner",
+        supported_interfaces=[SupportedInterface(url="http://planner.local/a2a/jsonrpc")],
+    )
+    planner_server = A2AServer(planner_card, handler=fake_planner_handler)
+    planner_transport = httpx.ASGITransport(app=planner_server.app)
+
+    now = 100.0
+
+    def fake_clock() -> float:
+        return now
+
+    detector, _ = train_in_memory(seed=42)
+    settings = AppSettings()
+    settings.ml.sustained_windows_required = 2
+    settings.ml.alert_cooldown_seconds = 15.0
+
+    async with httpx.AsyncClient(
+        transport=planner_transport,
+        base_url="http://planner.local",
+    ) as cli:
+        agent = create_analyzer_agent(
+            settings=settings,
+            detector=detector,
+            planner_client=A2AClient("http://planner.local", http_client=cli),
+            clock=fake_clock,
+        )
+
+        flood = _make_snapshot(
+            http_rps=420.0,
+            bytes_per_sec=180000.0,
+            src_ip_entropy_norm=0.05,
+            top_ip_share=0.96,
+            burst_ratio=4.0,
+            top_sources=[SourceStat(ip="10.200.0.50", packets=400, share=0.96)],
+        )
+        normal = _make_snapshot(
+            http_rps=5.0,
+            bytes_per_sec=1100.0,
+            src_ip_entropy_norm=0.0,
+            top_ip_share=1.0,
+            burst_ratio=1.1,
+        )
+
+        # Single spike followed by NORMAL must NOT fire an alert (resets streak).
+        await agent.analyze_snapshot(flood)
+        assert len(received_alerts) == 0
+        await agent.analyze_snapshot(normal)
+        assert len(received_alerts) == 0
+
+        # Two consecutive anomalous windows MUST fire ThreatAlertPayload.
+        await agent.analyze_snapshot(flood)
+        assert len(received_alerts) == 0
+        await agent.analyze_snapshot(flood)
+        assert len(received_alerts) == 1
+        assert received_alerts[0].attack_type == "HTTP_FLOOD"
+        assert received_alerts[0].sustained_windows == 2
+
+        # Third window within cooldown (dt=2s < 15s) is suppressed.
+        now += 2.0
+        await agent.analyze_snapshot(flood)
+        assert len(received_alerts) == 1
+
+        # After cooldown expires (dt=16s >= 15s), raw dict input (runtime.py path) fires alert.
+        now += 16.0
+        await agent.analyze_snapshot(flood.model_dump(mode="json"))
+        assert len(received_alerts) == 2
+
+        # On-demand A2A inspection supports TelemetrySnapshot and rejects invalid DataPart.
+        analyzer_transport = httpx.ASGITransport(app=agent.app)
+        async with httpx.AsyncClient(
+            transport=analyzer_transport,
+            base_url="http://analyzer.local",
+        ) as analyzer_http:
+            analyzer_client = A2AClient("http://analyzer.local", http_client=analyzer_http)
+            now += 20.0
+            ok_task = await analyzer_client.send_payload(
+                normal,
+                message_type="telemetry.inspect",
+                role=MessageRole.USER,
+            )
+            assert ok_task.status.state == TaskState.COMPLETED
+            assert ok_task.status.message is not None
+            parsed = ok_task.status.message.extract_payload(DetectionResult)
+            assert parsed.attack_type == "NORMAL"
+
+            from aishield.a2a import A2AMessage
+
+            bad_msg = A2AMessage(
+                role=MessageRole.USER,
+                parts=[DataPart(data={"network": {"http_rps": -10}})],
+            )
+            bad_task = await analyzer_client.send_message(bad_msg)
+            assert bad_task.status.state == TaskState.REJECTED
+
+
+def test_analyzer_agent_card_and_no_runpy_warning() -> None:
+    from aishield.agents import create_analyzer_agent as lazy_factory
+
+    agent = lazy_factory(settings=AppSettings())
+    assert agent.agent_card.name == "AnalyzerAgent"
+    assert agent.app is not None
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-W",
+            "error::RuntimeWarning",
+            "-m",
+            "aishield.agents.analyzer_agent",
+            "--help",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0
+    assert "RuntimeWarning" not in result.stderr
+
+
+async def test_analyzer_agent_failed_dispatch_does_not_trigger_cooldown() -> None:
+    attempts = 0
+    should_fail = True
+
+    class FlakyPlannerClient:
+        async def send_payload(self, payload, **kwargs) -> None:  # type: ignore[no-untyped-def]
+            nonlocal attempts
+            attempts += 1
+            if should_fail:
+                from aishield.a2a import A2AClientError
+
+                raise A2AClientError("planner unavailable")
+
+    detector, _ = train_in_memory(seed=42)
+    settings = AppSettings()
+    settings.ml.sustained_windows_required = 1
+    settings.ml.alert_cooldown_seconds = 60.0
+    now = 500.0
+    agent = create_analyzer_agent(
+        settings=settings,
+        detector=detector,
+        planner_client=FlakyPlannerClient(),  # type: ignore[arg-type]
+        clock=lambda: now,
+    )
+    flood = _make_snapshot(
+        http_rps=450.0,
+        bytes_per_sec=190000.0,
+        src_ip_entropy_norm=0.05,
+        top_ip_share=0.96,
+        burst_ratio=4.0,
+        top_sources=[SourceStat(ip="10.200.0.50", packets=430, share=0.96)],
+    )
+
+    res1 = await agent.analyze_snapshot(flood)
+    assert res1.is_anomaly is True
+    assert attempts == 1
+    assert agent._last_alert_ts is None
+
+    # Immediate retry 1s later must NOT be suppressed by cooldown because attempt 1 failed.
+    should_fail = False
+    now += 1.0
+    await agent.analyze_snapshot(flood)
+    assert attempts == 2
+    assert agent._last_alert_ts == 501.0
+
+
+async def test_analyzer_agent_attack_type_switch_resets_same_attack_streak() -> None:
+    alerts: list[ThreatAlertPayload] = []
+
+    class CapturePlannerClient:
+        async def send_payload(self, payload: ThreatAlertPayload, **kwargs) -> None:
+            alerts.append(payload)
+
+    detector, _ = train_in_memory(seed=42)
+    settings = AppSettings()
+    settings.ml.sustained_windows_required = 2
+    settings.ml.alert_cooldown_seconds = 10.0
+    now = 100.0
+    agent = create_analyzer_agent(
+        settings=settings,
+        detector=detector,
+        planner_client=CapturePlannerClient(),  # type: ignore[arg-type]
+        clock=lambda: now,
+    )
+    http_flood = _make_snapshot(
+        http_rps=420.0,
+        bytes_per_sec=180000.0,
+        src_ip_entropy_norm=0.05,
+        top_ip_share=0.96,
+        burst_ratio=4.0,
+        top_sources=[SourceStat(ip="10.200.0.50", packets=400, share=0.96)],
+    )
+    udp_flood = _make_snapshot(
+        http_rps=5.0,
+        udp_pps=700.0,
+        bytes_per_sec=190000.0,
+        src_ip_entropy_norm=0.95,
+        top_ip_share=0.25,
+        burst_ratio=3.5,
+    )
+
+    # 3 HTTP_FLOOD windows (fires once at window 2), advance past cooldown, then 1 UDP_FLOOD.
+    await agent.analyze_snapshot(http_flood)
+    await agent.analyze_snapshot(http_flood)
+    now += 2.0
+    await agent.analyze_snapshot(http_flood)
+    assert len(alerts) == 1
+    assert alerts[0].attack_type == "HTTP_FLOOD"
+
+    now += 15.0
+    await agent.analyze_snapshot(udp_flood)
+    assert len(alerts) == 2
+    assert alerts[1].attack_type == "UDP_FLOOD"
+    assert alerts[1].sustained_windows == 1
+
+
+async def test_analyzer_agent_non_finite_and_clock_edge_cases() -> None:
+    alerts: list[ThreatAlertPayload] = []
+    closed = False
+
+    class StubPlannerClient:
+        async def send_payload(self, payload: ThreatAlertPayload, **kwargs) -> None:
+            alerts.append(payload)
+
+        async def aclose(self) -> None:
+            nonlocal closed
+            closed = True
+
+    detector, _ = train_in_memory(seed=42)
+    settings = AppSettings()
+    settings.ml.sustained_windows_required = 1
+    settings.ml.alert_cooldown_seconds = 60.0
+    now = 100.0
+    agent = create_analyzer_agent(
+        settings=settings,
+        detector=detector,
+        planner_client=StubPlannerClient(),  # type: ignore[arg-type]
+        clock=lambda: now,
+    )
+    flood = _make_snapshot(
+        http_rps=450.0,
+        bytes_per_sec=190000.0,
+        src_ip_entropy_norm=0.05,
+        top_ip_share=0.96,
+        burst_ratio=4.0,
+    )
+
+    inf_snap = _make_snapshot(http_rps=float("inf"), bytes_per_sec=1000.0)
+    with pytest.raises(ValueError, match="http_rps"):
+        await agent.analyze_snapshot(inf_snap)
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=agent.app),
+        base_url="http://analyzer.local",
+    ) as cli:
+        analyzer_client = A2AClient("http://analyzer.local", http_client=cli)
+        from aishield.a2a import A2AMessage
+
+        inf_msg = A2AMessage(
+            role=MessageRole.USER,
+            parts=[DataPart(data={"network": {"http_rps": float("inf")}})],
+        )
+        res = await analyzer_client.send_message(inf_msg)
+        assert res.status.state == TaskState.REJECTED
+
+    await agent.analyze_snapshot(flood)
+    assert len(alerts) == 1
+
+    # Backward clock jump resets stale cooldown instead of suppressing indefinitely.
+    now = 40.0
+    await agent.analyze_snapshot(flood)
+    assert len(alerts) == 2
+
+    now = float("nan")
+    with pytest.raises(ValueError, match="clock"):
+        await agent.analyze_snapshot(flood)
+
+    await agent.aclose()
+    assert closed is True
+
+
+async def test_analyzer_agent_concurrent_dispatch_does_not_block_or_duplicate() -> None:
+    started = asyncio.Event()
+    release = asyncio.Event()
+    alerts: list[ThreatAlertPayload] = []
+
+    class SlowPlannerClient:
+        async def send_payload(self, payload: ThreatAlertPayload, **kwargs) -> None:
+            started.set()
+            await release.wait()
+            alerts.append(payload)
+
+    detector, _ = train_in_memory(seed=42)
+    settings = AppSettings()
+    settings.ml.sustained_windows_required = 1
+    settings.ml.alert_cooldown_seconds = 60.0
+    agent = create_analyzer_agent(
+        settings=settings,
+        detector=detector,
+        planner_client=SlowPlannerClient(),  # type: ignore[arg-type]
+        clock=lambda: 200.0,
+    )
+    flood = _make_snapshot(
+        http_rps=450.0,
+        bytes_per_sec=190000.0,
+        src_ip_entropy_norm=0.05,
+        top_ip_share=0.96,
+        burst_ratio=4.0,
+    )
+
+    task1 = asyncio.create_task(agent.analyze_snapshot(flood))
+    await started.wait()
+
+    # Second call finishes immediately without waiting for task1's network call or duplicating.
+    res2 = await asyncio.wait_for(agent.analyze_snapshot(flood), timeout=1.0)
+    assert res2.is_anomaly is True
+    assert len(alerts) == 0
+
+    release.set()
+    await task1
+    assert len(alerts) == 1
+    assert agent._alert_in_flight is False

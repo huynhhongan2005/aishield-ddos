@@ -6,6 +6,11 @@ import importlib
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from aishield.agents.analyzer_agent import (
+        AnalyzerAgent,
+        build_analyzer_agent_card,
+        create_analyzer_agent,
+    )
     from aishield.agents.approval_agent import (
         DryRunFirewallMCPClient,
         FirewallMCPClientProtocol,
@@ -21,6 +26,14 @@ if TYPE_CHECKING:
         build_planner_agent_card,
         create_planner_agent,
     )
+
+_ANALYZER_EXPORTS = frozenset(
+    {
+        "AnalyzerAgent",
+        "build_analyzer_agent_card",
+        "create_analyzer_agent",
+    }
+)
 
 _PLANNER_EXPORTS = frozenset(
     {
@@ -45,6 +58,9 @@ _APPROVAL_EXPORTS = frozenset(
 
 
 def __getattr__(name: str) -> Any:
+    if name in _ANALYZER_EXPORTS:
+        module = importlib.import_module("aishield.agents.analyzer_agent")
+        return getattr(module, name)
     if name in _PLANNER_EXPORTS:
         module = importlib.import_module("aishield.agents.planner_agent")
         return getattr(module, name)
@@ -55,6 +71,7 @@ def __getattr__(name: str) -> Any:
 
 
 __all__ = [
+    "AnalyzerAgent",
     "DryRunFirewallMCPClient",
     "FirewallMCPClientProtocol",
     "LocalPolicyGate",
@@ -62,8 +79,10 @@ __all__ = [
     "PolicyDecision",
     "PolicyGateProtocol",
     "ResponsePlannerAgent",
+    "build_analyzer_agent_card",
     "build_approval_agent_card",
     "build_planner_agent_card",
+    "create_analyzer_agent",
     "create_approval_agent",
     "create_planner_agent",
 ]
