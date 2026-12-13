@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIShield DDoS — Real-Time SOC Dashboard</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="shield-badge" aria-hidden="true">AI</div>
+      <div>
+        <h1>AIShield DDoS <span class="subtitle">// Hybrid Kernel SOC</span></h1>
+        <div class="status-strip">
+          <span id="ws-status" class="pill pill-warn">WS: CONNECTING</span>
+          <span id="fw-mode" class="pill pill-neutral">MODE: --</span>
+          <span id="comp-telemetry" class="dot-pill" title="Target Telemetry">Telemetry</span>
+          <span id="comp-firewall" class="dot-pill" title="Firewall Counters">Firewall</span>
+          <span id="comp-approval" class="dot-pill" title="PolicyApprovalAgent">Approval A2A</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="operator-controls">
+      <div class="token-box">
+        <span id="auth-state" class="pill pill-locked">LOCKED</span>
+        <input
+          id="admin-token-input"
+          type="password"
+          placeholder="AISHIELD_ADMIN_TOKEN"
+          autocomplete="off"
+          aria-label="Operator Admin Token"
+        />
+        <button id="token-toggle-btn" class="btn btn-secondary" type="button">Unlock</button>
+      </div>
+      <div class="action-buttons">
+        <button
+          id="simulate-beat4-btn"
+          class="btn btn-amber"
+          type="button"
+          title="Send a real A2A spoofed alert targeting protected gateway 10.200.0.1"
+        >
+          Beat 4: Test Whitelist
+        </button>
+        <button
+          id="admin-flush-btn"
+          class="btn btn-danger"
+          type="button"
+          title="Flush AISHIELD_DDOS chain directly via Tier-3 Helper (never MCP)"
+        >
+          Admin Flush
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="dashboard-grid">
+    <!-- KPI Row -->
+    <section class="kpi-grid" aria-label="Key Security Metrics">
+      <article class="kpi-card">
+        <span class="kpi-label">HTTP Ingestion</span>
+        <strong id="kpi-http-rps" class="kpi-value">0.0 <small>req/s</small></strong>
+        <span id="kpi-burst" class="kpi-sub">Burst ratio: 0.00x</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">UDP Volumetric</span>
+        <strong id="kpi-udp-pps" class="kpi-value">0.0 <small>pkt/s</small></strong>
+        <span id="kpi-bps" class="kpi-sub">0.0 KB/s ingress</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Legit Client (10.200.0.20)</span>
+        <strong id="kpi-client-latency" class="kpi-value">-- <small>ms</small></strong>
+        <span id="kpi-client-health" class="kpi-sub">Awaiting client probe</span>
+      </article>
+
+      <article class="kpi-card kpi-accent-cyan">
+        <span class="kpi-label">Kernel Packets Dropped</span>
+        <strong id="kpi-dropped-pkts" class="kpi-value">0</strong>
+        <span id="kpi-dropped-bytes" class="kpi-sub">0 B scrubbed in iptables-nft</span>
+      </article>
+
+      <article class="kpi-card" id="kpi-hitl-card">
+        <span class="kpi-label">Pending HITL Queue</span>
+        <strong id="kpi-pending-hitl" class="kpi-value">0</strong>
+        <span class="kpi-sub">TASK_STATE_INPUT_REQUIRED</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Source Concentration</span>
+        <strong id="kpi-top-share" class="kpi-value">0%</strong>
+        <span id="kpi-entropy" class="kpi-sub">Norm. entropy: 0.00</span>
+      </article>
+    </section>
+
+    <!-- Real-Time Charts -->
+    <section class="charts-grid">
+      <article class="panel">
+        <div class="panel-header">
+          <h2>Traffic Ingestion &amp; DDoS Spike Monitor</h2>
+          <span class="panel-meta">1s sliding window · HTTP RPS &amp; UDP PPS</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="traffic-chart" aria-label="Traffic Ingestion Chart"></canvas>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <h2>Legitimate Client Recovery (ns-client)</h2>
+          <span class="panel-meta">10.200.0.20 HTTP latency (ms)</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="latency-chart" aria-label="Client Latency Recovery Chart"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <!-- HITL Queue + Active Kernel Rules -->
+    <section class="ops-grid">
+      <article class="panel">
+        <div class="panel-header">
+          <h2>HITL Approval Queue</h2>
+          <span id="hitl-badge" class="pill pill-neutral">0 pending</span>
+        </div>
+        <div id="hitl-queue" class="hitl-list">
+          <div class="empty-state">No mitigations awaiting operator approval.</div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <h2>Active Kernel Firewall Rules (AISHIELD_DDOS)</h2>
+          <span id="rules-badge" class="pill pill-neutral">0 active</span>
+        </div>
+        <div class="table-wrap">
+          <table class="soc-table">
+            <thead>
+              <tr>
+                <th>Rule ID</th>
+                <th>Action</th>
+                <th>Target</th>
+                <th>Dropped Pkts</th>
+                <th>Dropped Bytes</th>
+                <th>TTL</th>
+                <th>Comment</th>
+              </tr>
+            </thead>
+            <tbody id="rules-tbody">
+              <tr>
+                <td colspan="7" class="empty-cell">No active AIShield firewall rules.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- Top Sources + Beat 5 Audit Trail -->
+    <section class="audit-grid">
+      <article class="panel">
+        <div class="panel-header">
+          <h2>Top Traffic Sources</h2>
+          <span class="panel-meta">Current 1s window</span>
+        </div>
+        <div id="top-sources-list" class="sources-list">
+          <div class="empty-state">No active source IPs observed.</div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <h2>A2A 1.0 Task History &amp; SHA-256 Audit Receipts</h2>
+          <span id="tasks-badge" class="pill pill-neutral">0 tasks</span>
+        </div>
+        <div class="table-wrap">
+          <table class="soc-table">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>State</th>
+                <th>Policy / Action</th>
+                <th>Summary / Guardrail</th>
+                <th>Receipt (SHA-256)</th>
+              </tr>
+            </thead>
+            <tbody id="tasks-tbody">
+              <tr>
+                <td colspan="5" class="empty-cell">No A2A tasks recorded yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+</body>
+</html>
