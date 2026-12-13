@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
+import sys
 from pathlib import Path
 
 import joblib
@@ -25,6 +28,15 @@ from aishield.ml.features import (
     FEATURE_NAMES,
     extract_feature_dict,
     extract_feature_vector,
+)
+from aishield.ml.trainer import (
+    LabeledScenarioWindow,
+    evaluate_models,
+    generate_clean_training_windows,
+    load_clean_training_jsonl,
+    load_eval_jsonl,
+    train_and_export,
+    train_in_memory,
 )
 from aishield.telemetry.schemas import NetworkTelemetry, SourceStat, TelemetrySnapshot
 
@@ -517,3 +529,223 @@ def test_local_detector_analyze_save_load_and_frozen_baseline(tmp_path: Path) ->
     joblib.dump({"not": "a pipeline"}, bad_model_path)
     with pytest.raises(TypeError, match="Pipeline"):
         LocalDDoSDetector.load(bad_model_path, stats_path)
+
+
+def test_train_in_memory_achieves_high_f1_and_low_fpr() -> None:
+    detector, metrics = train_in_memory(seed=42)
+    assert isinstance(detector, LocalDDoSDetector)
+    iforest = metrics["models"]["isolation_forest"]
+    assert iforest["f1"] >= 0.90
+    assert iforest["fpr"] <= 0.10
+    assert set(metrics["models"].keys()) == {"isolation_forest", "z_score", "static_threshold"}
+    assert set(metrics["per_scenario"].keys()) == {
+        "normal_heldout",
+        "http_flood",
+        "distributed_http",
+        "udp_flood",
+        "distributed_udp",
+    }
+
+
+def test_train_and_export_writes_artifacts_and_cli_runs(tmp_path: Path) -> None:
+    model_path = tmp_path / "models" / "ddos_iforest.joblib"
+    stats_path = tmp_path / "models" / "baseline_stats.json"
+    metrics_path = tmp_path / "models" / "eval_metrics.json"
+
+    detector, metrics = train_and_export(
+        model_path=model_path,
+        baseline_stats_path=stats_path,
+        eval_metrics_path=metrics_path,
+        seed=42,
+    )
+    assert model_path.exists()
+    assert stats_path.exists()
+    assert metrics_path.exists()
+
+    loaded_metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+    assert loaded_metrics["models"]["isolation_forest"]["f1"] == pytest.approx(
+        metrics["models"]["isolation_forest"]["f1"]
+    )
+    reloaded = LocalDDoSDetector.load(model_path, stats_path)
+    assert dict(reloaded.baseline_stats.means) == dict(detector.baseline_stats.means)
+
+    result = subprocess.run(
+        [sys.executable, "scripts/train_ml_model.py", "--help"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0
+    assert "--train-jsonl" in result.stdout
+    assert "--eval-jsonl" in result.stdout
+
+    cli_model = tmp_path / "cli" / "ddos_iforest.joblib"
+    cli_stats = tmp_path / "cli" / "baseline_stats.json"
+    cli_metrics = tmp_path / "cli" / "eval_metrics.json"
+    export_res = subprocess.run(
+        [
+            sys.executable,
+            "scripts/train_ml_model.py",
+            "--model-path",
+            str(cli_model),
+            "--baseline-stats-path",
+            str(cli_stats),
+            "--eval-metrics-path",
+            str(cli_metrics),
+            "--seed",
+            "0",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert export_res.returncode == 0
+    assert cli_model.is_file()
+    assert cli_stats.is_file()
+    assert cli_metrics.is_file()
+
+    bad_cli = subprocess.run(
+        [
+            sys.executable,
+            "scripts/train_ml_model.py",
+            "--train-jsonl",
+            str(tmp_path / "does_not_exist.jsonl"),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bad_cli.returncode != 0
+
+
+def test_trainer_determinism_single_class_eval_and_guards() -> None:
+    d1, m1 = train_in_memory(seed=0)
+    d2, m2 = train_in_memory(seed=0)
+    assert dict(d1.baseline_stats.means) == dict(d2.baseline_stats.means)
+    assert m1["models"]["isolation_forest"]["f1"] == m2["models"]["isolation_forest"]["f1"]
+    assert m1["models"]["isolation_forest"]["avg_inference_ms"] >= 0.0
+
+    for bad_seed in (-1, True, False):
+        with pytest.raises(ValueError, match="seed"):
+            train_in_memory(seed=bad_seed)
+
+    with pytest.raises(ValueError, match="at least 2"):
+        train_in_memory(train_windows=[_make_snapshot(http_rps=5.0)])
+
+    with pytest.raises(ValueError, match="eval_windows"):
+        train_in_memory(eval_windows=[])
+
+    with pytest.raises(ValueError, match="eval_windows"):
+        evaluate_models(d1, [])
+
+    single_class = [
+        LabeledScenarioWindow("clean_only", 0, _make_snapshot(http_rps=4.0, top_ip_share=1.0))
+    ]
+    single_metrics = evaluate_models(d1, single_class)
+    assert single_metrics["eval_samples"] == 1
+    assert single_metrics["models"]["isolation_forest"]["recall"] == 0.0
+
+
+def test_labeled_scenario_window_and_jsonl_error_paths(tmp_path: Path) -> None:
+    snap = _make_snapshot(http_rps=10.0)
+    with pytest.raises(ValueError, match="scenario"):
+        LabeledScenarioWindow("   ", 0, snap)
+    with pytest.raises(ValueError, match="scenario"):
+        LabeledScenarioWindow(123, 0, snap)  # type: ignore[arg-type]
+
+    for bad_label in (2, "yes", 1.0, True):
+        with pytest.raises(ValueError, match="is_attack"):
+            LabeledScenarioWindow("ok", bad_label, snap)  # type: ignore[arg-type]
+
+    bad_json = tmp_path / "bad.jsonl"
+    bad_json.write_text('{"ok": true}\n{not valid\n', encoding="utf-8")
+    with pytest.raises(ValueError, match=r":2 contains invalid JSON"):
+        load_clean_training_jsonl(bad_json)
+
+    not_dict = tmp_path / "list.jsonl"
+    not_dict.write_text("[1, 2, 3]\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="JSON object"):
+        load_clean_training_jsonl(not_dict)
+
+    missing_keys = tmp_path / "missing_keys.jsonl"
+    missing_keys.write_text(json.dumps({"scenario": "x", "is_attack": 0}) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="must include"):
+        load_eval_jsonl(missing_keys)
+
+    non_str_scenario = tmp_path / "bad_scenario.jsonl"
+    non_str_scenario.write_text(
+        json.dumps({"scenario": 123, "is_attack": 0, "snapshot": snap.model_dump(mode="json")})
+        + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="non-empty string"):
+        load_eval_jsonl(non_str_scenario)
+
+
+def test_trainer_jsonl_roundtrip_and_validation(tmp_path: Path) -> None:
+    train_jsonl = tmp_path / "clean.jsonl"
+    eval_jsonl = tmp_path / "eval.jsonl"
+
+    clean_snaps = generate_clean_training_windows(seed=99, samples_per_regime=100)
+    train_jsonl.write_text(
+        "\n".join(json.dumps(snap.model_dump(mode="json")) for snap in clean_snaps) + "\n",
+        encoding="utf-8",
+    )
+
+    attack_snap = _make_snapshot(
+        http_rps=450.0,
+        bytes_per_sec=200000.0,
+        src_ip_entropy_norm=0.04,
+        top_ip_share=0.96,
+        burst_ratio=4.0,
+        top_sources=[SourceStat(ip="10.200.0.50", packets=432, share=0.96)],
+    )
+    eval_records = [
+        {
+            "scenario": "clean_real",
+            "is_attack": 0,
+            "snapshot": clean_snaps[0].model_dump(mode="json"),
+        },
+        {
+            "scenario": "http_flood_real",
+            "is_attack": 1,
+            "snapshot": attack_snap.model_dump(mode="json"),
+        },
+    ]
+    eval_jsonl.write_text(
+        "\n".join(json.dumps(item) for item in eval_records) + "\n",
+        encoding="utf-8",
+    )
+
+    model_path = tmp_path / "out" / "ddos_iforest.joblib"
+    stats_path = tmp_path / "out" / "baseline_stats.json"
+    metrics_path = tmp_path / "out" / "eval_metrics.json"
+    detector, metrics = train_and_export(
+        model_path=model_path,
+        baseline_stats_path=stats_path,
+        eval_metrics_path=metrics_path,
+        train_jsonl=train_jsonl,
+        eval_jsonl=eval_jsonl,
+        seed=42,
+    )
+    assert metrics["eval_samples"] == 2
+    assert set(metrics["per_scenario"].keys()) == {"clean_real", "http_flood_real"}
+    assert detector.analyze(attack_snap).is_anomaly is True
+
+    empty_jsonl = tmp_path / "empty.jsonl"
+    empty_jsonl.write_text("\n\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="empty"):
+        train_and_export(
+            model_path=model_path,
+            baseline_stats_path=stats_path,
+            eval_metrics_path=metrics_path,
+            train_jsonl=empty_jsonl,
+        )
+
+    with pytest.raises(FileNotFoundError):
+        train_and_export(
+            model_path=model_path,
+            baseline_stats_path=stats_path,
+            eval_metrics_path=metrics_path,
+            eval_jsonl=tmp_path / "missing.jsonl",
+        )
