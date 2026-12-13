@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import math
-
 from aishield.a2a.models import AttackType
+from aishield.ml.features import validate_finite_float, validate_unit_interval
 from aishield.telemetry.schemas import TelemetrySnapshot
 
 DEFAULT_MIN_TOP_IP_SHARE = 0.45
@@ -24,33 +23,27 @@ def classify_attack(
         ValueError: If ``min_top_ip_share`` is a ``bool`` or outside ``[0.0, 1.0]``,
             or if inspected network metrics contain non-finite values.
     """
-    if isinstance(min_top_ip_share, bool) or not (0.0 <= min_top_ip_share <= 1.0):
-        raise ValueError(
-            f"min_top_ip_share must be a float within [0.0, 1.0], got {min_top_ip_share!r}"
-        )
+    threshold = validate_unit_interval("min_top_ip_share", min_top_ip_share)
 
     net = snapshot.network
-    inspected = {
-        "http_rps": float(net.http_rps),
-        "udp_pps": float(net.udp_pps),
-        "src_ip_entropy_norm": float(net.src_ip_entropy_norm),
-        "top_ip_share": float(net.top_ip_share),
-    }
-    for name, value in inspected.items():
-        if not math.isfinite(value):
-            raise ValueError(f"Network metric {name!r} must be finite, got {value!r}")
+    http_rps = validate_finite_float("Network metric 'http_rps'", net.http_rps)
+    udp_pps = validate_finite_float("Network metric 'udp_pps'", net.udp_pps)
+    entropy = validate_finite_float(
+        "Network metric 'src_ip_entropy_norm'", net.src_ip_entropy_norm
+    )
+    top_share = validate_finite_float("Network metric 'top_ip_share'", net.top_ip_share)
 
     if not is_anomaly:
         return "NORMAL"
 
-    if inspected["http_rps"] <= 0.0 and inspected["udp_pps"] <= 0.0:
+    if http_rps <= 0.0 and udp_pps <= 0.0:
         return "NORMAL"
 
-    if inspected["udp_pps"] > inspected["http_rps"]:
+    if udp_pps > http_rps:
         return "UDP_FLOOD"
 
-    if inspected["top_ip_share"] < min_top_ip_share or (
-        inspected["src_ip_entropy_norm"] >= DISTRIBUTED_ENTROPY_THRESHOLD
+    if top_share < threshold or (
+        entropy >= DISTRIBUTED_ENTROPY_THRESHOLD
         and len(net.top_sources) >= DISTRIBUTED_MIN_SOURCES
     ):
         return "DISTRIBUTED_FLOOD"
