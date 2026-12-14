@@ -31,6 +31,10 @@ from aishield.ml.features import (
 )
 from aishield.telemetry.schemas import NetworkTelemetry, SourceStat, TelemetrySnapshot
 
+ZERO_VARIANCE_EPS = 1e-6
+ZERO_VARIANCE_JITTER_STD = 1e-3
+DEFAULT_CONTAMINATION = 0.05
+
 
 @dataclass(slots=True, frozen=True)
 class LabeledScenarioWindow:
@@ -444,6 +448,14 @@ def train_in_memory(
 
     x_train = np.vstack([extract_feature_vector(w) for w in resolved_train])
 
+    # Add tiny deterministic jitter only to constant-value columns while fitting so
+    # IsolationForest can split along features that stay constant on clean baselines.
+    jitter_rng = np.random.default_rng(validated_seed)
+    x_fit = x_train.copy()
+    for idx in range(x_fit.shape[1]):
+        if float(x_fit[:, idx].std()) < ZERO_VARIANCE_EPS:
+            x_fit[:, idx] += jitter_rng.normal(0.0, ZERO_VARIANCE_JITTER_STD, size=x_fit.shape[0])
+
     pipeline = Pipeline(
         [
             ("scaler", StandardScaler()),
@@ -451,13 +463,13 @@ def train_in_memory(
                 "iforest",
                 IsolationForest(
                     n_estimators=150,
-                    contamination=0.02,
+                    contamination=DEFAULT_CONTAMINATION,
                     random_state=validated_seed,
                 ),
             ),
         ]
     )
-    pipeline.fit(x_train)
+    pipeline.fit(x_fit)
 
     means = {name: float(x_train[:, idx].mean()) for idx, name in enumerate(FEATURE_NAMES)}
     stds = {name: float(x_train[:, idx].std()) for idx, name in enumerate(FEATURE_NAMES)}

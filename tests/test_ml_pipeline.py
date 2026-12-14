@@ -1095,3 +1095,129 @@ async def test_analyzer_agent_concurrent_dispatch_does_not_block_or_duplicate() 
     await task1
     assert len(alerts) == 1
     assert agent._alert_in_flight is False
+
+
+def test_trainer_handles_zero_variance_bimodal_real_clean_baseline() -> None:
+    rng = np.random.default_rng(123)
+    quiet = [
+        _make_snapshot(
+            http_rps=float(rng.uniform(1.5, 2.5)),
+            udp_pps=0.0,
+            bytes_per_sec=float(rng.uniform(1600.0, 2000.0)),
+            src_ip_entropy_norm=0.0,
+            top_ip_share=1.0,
+            burst_ratio=float(rng.uniform(4.5, 5.5)),
+            top_sources=[SourceStat(ip="10.200.0.20", packets=2, share=1.0)],
+        )
+        for _ in range(59)
+    ]
+    busy = [
+        _make_snapshot(
+            http_rps=float(rng.uniform(9.0, 11.0)),
+            udp_pps=0.0,
+            bytes_per_sec=float(rng.uniform(8000.0, 9000.0)),
+            src_ip_entropy_norm=0.0,
+            top_ip_share=1.0,
+            burst_ratio=float(rng.uniform(1.0, 1.3)),
+            top_sources=[SourceStat(ip="10.200.0.20", packets=10, share=1.0)],
+        )
+        for _ in range(59)
+    ]
+    transitions = [
+        _make_snapshot(
+            http_rps=1.0,
+            udp_pps=0.0,
+            bytes_per_sec=400.0,
+            src_ip_entropy_norm=0.0,
+            top_ip_share=1.0,
+            burst_ratio=10.0,
+            top_sources=[SourceStat(ip="10.200.0.20", packets=1, share=1.0)],
+        )
+        for _ in range(2)
+    ]
+    clean_windows = quiet + busy + transitions
+
+    eval_windows: list[LabeledScenarioWindow] = []
+    for _ in range(10):
+        eval_windows.append(
+            LabeledScenarioWindow(
+                "normal_heldout",
+                0,
+                _make_snapshot(
+                    http_rps=3.0,
+                    udp_pps=0.0,
+                    bytes_per_sec=2400.0,
+                    src_ip_entropy_norm=0.0,
+                    top_ip_share=1.0,
+                    burst_ratio=2.5,
+                ),
+            )
+        )
+        eval_windows.append(
+            LabeledScenarioWindow(
+                "http_flood",
+                1,
+                _make_snapshot(
+                    http_rps=450.0,
+                    udp_pps=0.0,
+                    bytes_per_sec=190000.0,
+                    src_ip_entropy_norm=0.04,
+                    top_ip_share=0.96,
+                    burst_ratio=4.0,
+                ),
+            )
+        )
+        eval_windows.append(
+            LabeledScenarioWindow(
+                "distributed_http",
+                1,
+                _make_snapshot(
+                    http_rps=420.0,
+                    udp_pps=0.0,
+                    bytes_per_sec=180000.0,
+                    src_ip_entropy_norm=0.95,
+                    top_ip_share=0.22,
+                    burst_ratio=3.5,
+                ),
+            )
+        )
+        eval_windows.append(
+            LabeledScenarioWindow(
+                "udp_flood",
+                1,
+                _make_snapshot(
+                    http_rps=3.0,
+                    udp_pps=500.0,
+                    bytes_per_sec=140000.0,
+                    src_ip_entropy_norm=0.05,
+                    top_ip_share=0.95,
+                    burst_ratio=2.0,
+                ),
+            )
+        )
+        eval_windows.append(
+            LabeledScenarioWindow(
+                "low_rate_distributed_udp",
+                1,
+                _make_snapshot(
+                    http_rps=3.0,
+                    udp_pps=70.0,
+                    bytes_per_sec=84000.0,
+                    src_ip_entropy_norm=0.95,
+                    top_ip_share=0.22,
+                    burst_ratio=2.0,
+                ),
+            )
+        )
+
+    detector, metrics = train_in_memory(
+        seed=42,
+        train_windows=clean_windows,
+        eval_windows=eval_windows,
+    )
+    assert metrics["models"]["isolation_forest"]["f1"] >= 0.90
+    assert metrics["models"]["isolation_forest"]["fpr"] <= 0.05
+    assert metrics["per_scenario"]["low_rate_distributed_udp"]["flag_rate"] >= 0.90
+    assert metrics["models"]["static_threshold"]["recall"] < 1.0
+    assert detector.baseline_stats.stds["udp_pps"] == 0.0
+    assert detector.baseline_stats.stds["src_ip_entropy_norm"] == 0.0
