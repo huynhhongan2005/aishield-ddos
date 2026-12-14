@@ -3,286 +3,583 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AIShield DDoS — Real-Time SOC Dashboard</title>
+  <meta name="text-scale" content="scale" />
+  <meta name="color-scheme" content="light" />
+  <script>
+    try {
+      const saved = localStorage.getItem("aishield-color-scheme");
+      const scheme =
+        saved === "light" || saved === "dark"
+          ? saved
+          : window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+      document.querySelector('meta[name="color-scheme"]').content = scheme;
+    } catch {}
+  </script>
+  <title>AIShield DDoS — SOC Dashboard</title>
   <link rel="stylesheet" href="/static/styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
-<body>
-  <!-- Row 1: Apple global-nav (pure black, 44px, 12px/400/-0.12px tracking) -->
-  <nav class="global-nav" aria-label="Primary Navigation">
-    <div class="container global-nav-inner">
-      <div class="global-nav-left">
-        <a href="#overview" class="global-brand">AIShield DDoS</a>
-        <div class="global-links">
-          <a href="#overview" class="nav-link">Overview</a>
-          <a href="#telemetry" class="nav-link">Telemetry</a>
-          <a href="#mitigations" class="nav-link">Mitigations</a>
-          <a href="#audit" class="nav-link">Audit</a>
+<body data-view="overview">
+  <a id="skip-link" href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+  <div class="app-shell">
+    <!-- Clean Left Navigation Sidebar -->
+    <aside class="soc-rail" aria-label="Workspace">
+      <div class="rail-brand">
+        <div class="shield-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <span class="brand-name">AIShield DDoS</span>
+          <span class="brand-sub">SOC Dashboard</span>
         </div>
       </div>
 
-      <div class="global-status-cluster" aria-label="Control Plane Status">
-        <span id="ws-status" class="status-chip status-chip-warn">WS: CONNECTING</span>
-        <span id="fw-mode" class="status-chip status-chip-neutral">MODE: --</span>
-        <span id="comp-telemetry" class="dot-indicator" title="Target Telemetry">Telemetry</span>
-        <span id="comp-firewall" class="dot-indicator" title="Firewall Counters">Firewall</span>
-        <span id="comp-approval" class="dot-indicator" title="PolicyApprovalAgent">Approval A2A</span>
-      </div>
-    </div>
-  </nav>
+      <nav class="rail-nav" aria-label="Dashboard Views">
+        <span class="rail-section-label">Workspace</span>
+        <button type="button" class="rail-btn is-active" data-nav-view="overview" aria-current="page">
+          <svg class="rail-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Overview</span>
+        </button>
+        <button type="button" class="rail-btn" data-nav-view="ml">
+          <svg class="rail-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span>ML Analyzer</span>
+        </button>
+        <button type="button" class="rail-btn" data-nav-view="firewall">
+          <svg class="rail-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Firewall Rules</span>
+          <span id="nav-rules-count" class="rail-count">0</span>
+        </button>
+        <button type="button" class="rail-btn" data-nav-view="audit">
+          <svg class="rail-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+          <span>Audit Trail</span>
+          <span id="nav-tasks-count" class="rail-count">0</span>
+        </button>
+      </nav>
 
-  <!-- Row 2: Apple sub-nav-frosted (parchment 80% + backdrop-filter blur, 52px) -->
-  <header class="sub-nav-frosted">
-    <div class="container sub-nav-inner">
-      <div class="sub-nav-title">
-        <span class="sub-nav-tagline">SOC Control Plane</span>
+      <div class="rail-health">
+        <span class="rail-section-label">Control Plane</span>
+        <div class="health-list">
+          <div id="comp-telemetry" class="health-item" title="ns-victim 10.200.0.10:8080/internal/telemetry">
+            <span class="health-dot"></span><span>ns-victim Telemetry</span>
+          </div>
+          <div id="comp-firewall" class="health-item" title="Tier-3 iptables-nft helper over Unix socket">
+            <span class="health-dot"></span><span>iptables-nft Helper</span>
+          </div>
+          <div id="comp-approval" class="health-item" title="PolicyApprovalAgent (:9103) + 5-Category PolicyGate">
+            <span class="health-dot"></span><span>PolicyApprovalAgent</span>
+          </div>
+          <div id="comp-planner" class="health-item" title="ResponsePlannerAgent (:9102) POL-001..004">
+            <span class="health-dot"></span><span>ResponsePlannerAgent</span>
+          </div>
+          <div id="comp-analyzer" class="health-item" title="AnalyzerAgent (:9101) Local IsolationForest">
+            <span class="health-dot"></span><span>AnalyzerAgent (ML)</span>
+          </div>
+        </div>
       </div>
 
-      <div class="operator-controls">
-        <div class="token-pill-group">
-          <span id="auth-state" class="auth-indicator auth-locked">LOCKED</span>
-          <input
-            id="admin-token-input"
-            class="search-input token-input"
-            type="password"
-            placeholder="AISHIELD_ADMIN_TOKEN"
-            autocomplete="off"
-            aria-label="Operator Admin Token"
-          />
-          <button id="token-toggle-btn" class="btn btn-dark-utility" type="button">Unlock</button>
+      <div class="rail-footer">
+        <button id="demo-guide-btn" type="button" class="theme-switch demo-guide-trigger">
+          <span aria-hidden="true">&#9654;</span>
+          <span>5-Beat Demo Guide</span>
+        </button>
+        <button id="theme-toggle-btn" type="button" class="theme-switch" aria-label="Switch color theme">
+          <span id="theme-toggle-icon" aria-hidden="true">&#9790;</span>
+          <span id="theme-toggle-label">Dark Mode</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="workspace-col">
+      <!-- Clean Top Command Bar -->
+      <header class="topbar sub-nav-frosted">
+        <div class="topbar-left">
+          <div id="posture-pill" class="posture-pill posture-nominal" role="status">
+            <span class="posture-dot"></span>
+            <span id="posture-label">Baseline NORMAL</span>
+          </div>
+          <div class="status-strip">
+            <span id="ws-status" class="pill pill-warn">Connecting</span>
+            <span id="fw-mode" class="pill pill-neutral">Live Mode</span>
+            <button id="stream-pause-btn" type="button" class="btn btn-ghost btn-xs" aria-pressed="false">
+              Pause
+            </button>
+          </div>
         </div>
 
-        <div class="sub-nav-actions">
+        <div class="operator-controls">
+          <button id="operator-access-btn" type="button" class="btn btn-dark-utility">
+            <span id="auth-state" class="auth-dot auth-locked" aria-hidden="true"></span>
+            <span id="auth-btn-label">Operator Sign In</span>
+          </button>
           <button
             id="simulate-beat4-btn"
-            class="btn btn-secondary-pill"
+            class="btn btn-pearl"
             type="button"
-            title="Send a real A2A spoofed alert targeting protected gateway 10.200.0.1"
+            title="Beat 4: Send spoofed alert targeting protected gateway 10.200.0.1"
           >
             Beat 4: Test Whitelist
           </button>
           <button
             id="admin-flush-btn"
-            class="btn btn-primary"
+            class="btn btn-danger"
             type="button"
-            title="Flush AISHIELD_DDOS chain directly via Tier-3 Helper (never MCP)"
+            title="Beat 5: Flush AISHIELD_DDOS chain directly via Tier-3 Helper (never MCP)"
           >
             Admin Flush
           </button>
         </div>
-      </div>
-    </div>
-  </header>
+      </header>
 
-  <main>
-    <!-- Band 1: Parchment Tile (#f5f5f7) — Editorial Hero + 6 Store Utility KPI Cards -->
-    <section id="overview" class="tile tile-parchment" aria-label="Key Security Metrics">
-      <div class="container">
-        <div class="section-header-editorial">
-          <h1 class="display-lg">AIShield DDoS.</h1>
-          <p class="lead-subcopy">
-            Hybrid kernel mitigation with A2A 1.0 orchestration, MCP v2, and live iptables-nft telemetry.
-          </p>
-        </div>
-
-        <div class="kpi-grid">
-          <article class="utility-card">
-            <span class="card-eyebrow">HTTP Ingestion</span>
-            <strong id="kpi-http-rps" class="kpi-value">0.0 <small>req/s</small></strong>
-            <span id="kpi-burst" class="card-caption">Burst ratio: 0.00x</span>
-          </article>
-
-          <article class="utility-card">
-            <span class="card-eyebrow">UDP Volumetric</span>
-            <strong id="kpi-udp-pps" class="kpi-value">0.0 <small>pkt/s</small></strong>
-            <span id="kpi-bps" class="card-caption">0.0 KB/s ingress</span>
-          </article>
-
-          <article class="utility-card">
-            <span class="card-eyebrow">Legit Client · 10.200.0.20</span>
-            <strong id="kpi-client-latency" class="kpi-value">-- <small>ms</small></strong>
-            <span id="kpi-client-health" class="card-caption">Awaiting client probe</span>
-          </article>
-
-          <article class="utility-card">
-            <span class="card-eyebrow">Kernel Packets Dropped</span>
-            <strong id="kpi-dropped-pkts" class="kpi-value kpi-value-accent">0</strong>
-            <span id="kpi-dropped-bytes" class="card-caption">0 B scrubbed in iptables-nft</span>
-          </article>
-
-          <article class="utility-card" id="kpi-hitl-card">
-            <span class="card-eyebrow">Pending HITL Queue</span>
-            <strong id="kpi-pending-hitl" class="kpi-value">0</strong>
-            <span class="card-caption" title="TASK_STATE_INPUT_REQUIRED">Awaiting operator review</span>
-          </article>
-
-          <article class="utility-card">
-            <span class="card-eyebrow">Source Concentration</span>
-            <strong id="kpi-top-share" class="kpi-value">0%</strong>
-            <span id="kpi-entropy" class="card-caption">Norm. entropy: 0.00</span>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Band 2: Dark Tile 1 (#272729) — Real-Time Telemetry & Client Recovery Charts -->
-    <section id="telemetry" class="tile tile-dark-1" aria-label="Real-Time Telemetry Charts">
-      <div class="container">
-        <div class="section-header-row">
+      <main class="dashboard-grid">
+        <div class="editorial-bar">
           <div>
-            <h2 class="display-md">Live Telemetry.</h2>
-            <p class="section-subtitle-dark">1-second sliding window ingestion and legitimate client recovery.</p>
+            <h1 id="main-content" tabindex="-1" class="hero-title">AIShield DDoS — SOC Dashboard</h1>
+            <p class="hero-sub">5-Beat Closed-Loop Defense: Telemetry &rarr; Local ML &rarr; A2A 1.0 &rarr; MCP v2 &rarr; Linux iptables-nft.</p>
           </div>
-          <span class="meta-on-dark">ns-victim · ns-client (10.200.0.20)</span>
+          <span class="hero-scope mono">ns-victim 10.200.0.10 &middot; br-cloud</span>
         </div>
 
-        <div class="charts-grid">
-          <article class="dark-panel">
-            <div class="panel-header panel-header-dark">
-              <h3 class="panel-title">Traffic Ingestion &amp; DDoS Spike Monitor</h3>
-              <span class="panel-meta-dark">HTTP RPS &amp; UDP PPS</span>
+        <!-- Visual Live Protection Flow Strip (1-row glanceable story) -->
+        <section class="flow-strip view-section" data-views="overview ml firewall" aria-label="Live Protection Flow">
+          <div class="flow-node" id="flow-node-traffic">
+            <div class="flow-icon flow-icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M2 12h20"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg>
+            </div>
+            <div class="flow-copy">
+              <span class="flow-title">1. Incoming Traffic (ns-victim)</span>
+              <strong id="flow-traffic-sub" class="flow-sub">4.0 req/s &middot; Normal</strong>
+            </div>
+          </div>
+
+          <div class="flow-arrow" aria-hidden="true">
+            <span class="flow-line"></span>
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 3 5 5-5 5"/></svg>
+          </div>
+
+          <div class="flow-node flow-node-shield" id="flow-node-shield">
+            <div class="flow-icon flow-icon-green" id="flow-shield-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <div class="flow-copy">
+              <span class="flow-title">2. A2A 1.0 &rarr; MCP v2 &rarr; iptables-nft</span>
+              <strong id="flow-shield-sub" class="flow-sub">Analyzer NORMAL &middot; 0 rules active</strong>
+            </div>
+          </div>
+
+          <div class="flow-arrow" aria-hidden="true">
+            <span class="flow-line"></span>
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 3 5 5-5 5"/></svg>
+          </div>
+
+          <div class="flow-node" id="flow-node-service">
+            <div class="flow-icon flow-icon-emerald" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1" fill="currentColor"/><circle cx="7" cy="17" r="1" fill="currentColor"/></svg>
+            </div>
+            <div class="flow-copy">
+              <span class="flow-title">3. Legit Client (10.200.0.20)</span>
+              <strong id="flow-service-sub" class="flow-sub">HTTP 200 OK &middot; Healthy</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4 Executive KPI Cards (Clean & Glanceable) -->
+        <section class="kpi-grid view-section" data-views="overview ml firewall audit" aria-label="Key Metrics">
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">HTTP / UDP Traffic</span>
+              <span class="kpi-icon-dot dot-blue"></span>
+            </div>
+            <strong id="kpi-http-rps" class="kpi-value tabular">0.0 <small>req/s</small></strong>
+            <span id="kpi-burst" class="kpi-sub">Steady baseline</span>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">Legit Client (10.200.0.20)</span>
+              <span class="kpi-icon-dot dot-green"></span>
+            </div>
+            <strong id="kpi-client-latency" class="kpi-value tabular">-- <small>ms</small></strong>
+            <span id="kpi-client-health" class="kpi-sub">Checking service&hellip;</span>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">Kernel Packets Dropped</span>
+              <span class="kpi-icon-dot dot-indigo"></span>
+            </div>
+            <strong id="kpi-dropped-pkts" class="kpi-value tabular">0</strong>
+            <span id="kpi-dropped-bytes" class="kpi-sub">0 B dropped in AISHIELD_DDOS</span>
+          </article>
+
+          <article class="kpi-card" id="kpi-hitl-card">
+            <div class="kpi-head">
+              <span class="kpi-label">Pending HITL Queue</span>
+              <span class="kpi-icon-dot dot-amber"></span>
+            </div>
+            <strong id="kpi-pending-hitl" class="kpi-value tabular">0</strong>
+            <span id="kpi-hitl-sub" class="kpi-sub">All clear</span>
+          </article>
+        </section>
+
+        <!-- Real-Time Charts Row -->
+        <section class="charts-grid view-section" data-views="overview ml">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Traffic Volume (HTTP RPS &amp; UDP PPS)</h2>
+                <span class="panel-meta">1-second sliding window inside ns-victim (Beats 1&ndash;3)</span>
+              </div>
+              <div class="segmented" role="group" aria-label="Chart time window">
+                <button type="button" class="seg-btn" data-window="30">30s</button>
+                <button type="button" class="seg-btn is-active" data-window="60">60s</button>
+                <button type="button" class="seg-btn" data-window="0">All</button>
+              </div>
             </div>
             <div class="chart-wrap">
-              <canvas id="traffic-chart" aria-label="Traffic Ingestion Chart"></canvas>
+              <canvas id="traffic-chart" aria-label="Traffic Volume Chart"></canvas>
             </div>
           </article>
 
-          <article class="dark-panel">
-            <div class="panel-header panel-header-dark">
-              <h3 class="panel-title">Legitimate Client Recovery (ns-client)</h3>
-              <span class="panel-meta-dark">10.200.0.20 HTTP latency (ms)</span>
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Legit Client Recovery (ns-client)</h2>
+                <span class="panel-meta">10.200.0.20 HTTP 200 OK latency &mdash; exempted via whitelist.yaml</span>
+              </div>
+              <span id="latency-sla-pill" class="pill pill-ok">HTTP 200 OK</span>
             </div>
             <div class="chart-wrap">
-              <canvas id="latency-chart" aria-label="Client Latency Recovery Chart"></canvas>
+              <canvas id="latency-chart" aria-label="Legit Client Latency Recovery Chart"></canvas>
             </div>
           </article>
-        </div>
-      </div>
-    </section>
+        </section>
 
-    <!-- Band 3: Pure White Tile (#ffffff) — HITL Approval Queue & Active Kernel Firewall Rules -->
-    <section id="mitigations" class="tile tile-light" aria-label="Mitigations and Firewall Control">
-      <div class="container">
-        <div class="section-header-row">
-          <div>
-            <h2 class="display-md">Mitigations &amp; Kernel Enforcement.</h2>
-            <p class="section-subtitle-light">Human-in-the-loop review and live AISHIELD_DDOS drop counters.</p>
-          </div>
-        </div>
-
-        <div class="ops-grid">
-          <article class="utility-card utility-card-flush">
-            <div class="panel-header panel-header-light">
-              <h3 class="panel-title-light">HITL Approval Queue</h3>
-              <span id="hitl-badge" class="badge badge-neutral">0 pending</span>
+        <!-- Operations Row: HITL Queue (Beat 3) + Active Firewall Rules (Beats 2-3) -->
+        <section class="ops-grid view-section" data-views="overview firewall">
+          <article class="panel" id="hitl-panel">
+            <div class="panel-header">
+              <div>
+                <h2>HITL Approval Queue (Beat 3)</h2>
+                <span class="panel-meta">POL-002 rate_limit_port &amp; POL-003 UDP anti-spoof pause in INPUT_REQUIRED</span>
+              </div>
+              <span id="hitl-badge" class="pill pill-neutral">0 pending</span>
             </div>
             <div id="hitl-queue" class="hitl-list">
-              <div class="empty-state">No mitigations awaiting operator approval.</div>
+              <div class="empty-state">No A2A tasks paused in TASK_STATE_INPUT_REQUIRED.</div>
             </div>
           </article>
 
-          <article class="utility-card utility-card-flush">
-            <div class="panel-header panel-header-light">
-              <h3 class="panel-title-light">Active Kernel Firewall Rules (AISHIELD_DDOS)</h3>
-              <span id="rules-badge" class="badge badge-neutral">0 active</span>
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="rules-heading">Active Firewall Rules (AISHIELD_DDOS)</h2>
+                <span class="panel-meta">Live iptables-nft drop counters enforced in ns-victim (Beats 2&ndash;3)</span>
+              </div>
+              <span id="rules-badge" class="pill pill-neutral">0 active</span>
             </div>
-            <div class="table-wrap">
-              <table class="soc-table soc-table-light">
+            <div tabindex="0" role="region" aria-labelledby="rules-heading" class="table-wrap table-wrap-rules">
+              <table class="soc-table rules-table">
+                <caption class="sr-only">Active kernel firewall mitigation rules inside AISHIELD_DDOS</caption>
                 <thead>
                   <tr>
-                    <th>Rule ID</th>
-                    <th>Action</th>
-                    <th>Target</th>
-                    <th>Dropped Pkts</th>
-                    <th>Dropped Bytes</th>
-                    <th>TTL</th>
-                    <th>Comment</th>
+                    <th scope="col">Action</th>
+                    <th scope="col">Target</th>
+                    <th scope="col" class="num">Dropped</th>
+                    <th scope="col" class="num">TTL</th>
+                    <th scope="col">Rule Tag</th>
                   </tr>
                 </thead>
                 <tbody id="rules-tbody">
                   <tr>
-                    <td colspan="7" class="empty-cell">No active AIShield firewall rules.</td>
+                    <td colspan="5" class="empty-cell">Chain AISHIELD_DDOS has no active blocks.</td>
                   </tr>
                 </tbody>
               </table>
             </div>
           </article>
-        </div>
-      </div>
-    </section>
+        </section>
 
-    <!-- Band 4: Dark Tile 3 (#252527) — Top Traffic Sources & A2A 1.0 Audit Trail -->
-    <section id="audit" class="tile tile-dark-3" aria-label="Top Traffic Sources and Audit Trail">
-      <div class="container">
-        <div class="section-header-row">
-          <div>
-            <h2 class="display-md">Attribution &amp; Audit Trail.</h2>
-            <p class="section-subtitle-dark">Per-source packet share and cryptographic SHA-256 execution receipts.</p>
-          </div>
-          <span id="tasks-badge" class="badge badge-dark-neutral">0 tasks</span>
-        </div>
+        <!-- AnalyzerAgent ML + Top Sources -->
+        <section class="intel-grid view-section" data-views="overview ml">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>AnalyzerAgent (Local IsolationForest)</h2>
+                <span class="panel-meta">Real-time anomaly detection &amp; frozen-baseline Z-score deviations</span>
+              </div>
+              <div class="ml-badges">
+                <span id="ml-attack-type" class="pill pill-neutral">NORMAL</span>
+                <span id="ml-severity" class="pill pill-ok">NORMAL</span>
+              </div>
+            </div>
 
-        <div class="audit-grid">
-          <article class="dark-panel dark-panel-elevated">
-            <div class="panel-header panel-header-dark">
-              <h3 class="panel-title">Top Traffic Sources</h3>
-              <span class="panel-meta-dark">Current 1s window</span>
+            <div class="ai-friendly-banner" id="ai-friendly-banner">
+              <strong id="ml-verdict">Baseline NORMAL (IsolationForest)</strong>
+              <span id="ai-verdict-sub">Sustained-window guard (2 windows) monitoring HTTP/UDP telemetry.</span>
             </div>
-            <div id="top-sources-list" class="sources-list">
-              <div class="empty-state empty-state-dark">No active source IPs observed.</div>
-            </div>
+
+            <details class="tech-details" id="ml-tech-details">
+              <summary>Baseline Deviation Indicators &amp; Network Metrics</summary>
+              <div class="tech-details-body">
+                <div class="ml-summary-bar">
+                  <div class="ml-stat">
+                    <span class="ml-stat-label">Anomaly Score</span>
+                    <strong id="ml-score" class="mono tabular">--</strong>
+                  </div>
+                  <div class="ml-stat">
+                    <span class="ml-stat-label">UDP PPS</span>
+                    <strong id="kpi-udp-pps" class="mono tabular">0.0 pkt/s</strong>
+                  </div>
+                  <div class="ml-stat">
+                    <span class="ml-stat-label">Bandwidth</span>
+                    <strong id="kpi-bps" class="mono tabular">0.0 KB/s</strong>
+                  </div>
+                  <div class="ml-stat">
+                    <span class="ml-stat-label">top_ip_share</span>
+                    <strong id="kpi-top-share" class="mono tabular">0%</strong>
+                  </div>
+                  <div class="ml-stat">
+                    <span class="ml-stat-label">src_ip_entropy</span>
+                    <strong id="kpi-entropy" class="mono tabular">0.00</strong>
+                  </div>
+                </div>
+                <div id="ml-deviations-list" class="deviations-grid">
+                  <div class="empty-state">Waiting for live AnalyzerAgent telemetry&hellip;</div>
+                </div>
+              </div>
+            </details>
           </article>
 
-          <article class="dark-panel dark-panel-elevated">
-            <div class="panel-header panel-header-dark">
-              <h3 class="panel-title">A2A 1.0 Task History &amp; SHA-256 Receipts</h3>
-              <span class="panel-meta-dark">PolicyApprovalAgent (:9103)</span>
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Top Traffic Sources (1s Window)</h2>
+                <span class="panel-meta">Source attribution for POL-001 vs POL-002 selection</span>
+              </div>
             </div>
-            <div class="table-wrap">
-              <table class="soc-table soc-table-dark">
+            <div id="top-sources-list" class="sources-list">
+              <div class="empty-state">No active source IPs observed.</div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Full-Width A2A 1.0 Audit Trail (Beats 4-5) -->
+        <section class="audit-section view-section" data-views="overview audit">
+          <article class="panel">
+            <div class="panel-header panel-header-wrap">
+              <div>
+                <h2 id="tasks-heading">A2A 1.0 Audit Trail &amp; SHA-256 Receipts (Beats 4&ndash;5)</h2>
+                <span class="panel-meta">PolicyApprovalAgent (:9103) task lifecycle &mdash; click Details for full SHA-256 &amp; JSON</span>
+              </div>
+              <div class="audit-toolbar">
+                <div class="segmented" role="group" aria-label="Filter A2A tasks">
+                  <button type="button" class="seg-btn is-active" data-task-filter="ALL">All</button>
+                  <button type="button" class="seg-btn" data-task-filter="COMPLETED">COMPLETED</button>
+                  <button type="button" class="seg-btn" data-task-filter="INPUT_REQUIRED">INPUT_REQUIRED</button>
+                  <button type="button" class="seg-btn" data-task-filter="REJECTED">REJECTED</button>
+                </div>
+                <input
+                  id="task-search-input"
+                  type="search"
+                  class="search-input"
+                  placeholder="Search IP, policy, or hash..."
+                  aria-label="Search A2A audit trail"
+                />
+                <span id="tasks-badge" class="pill pill-neutral">0 tasks</span>
+              </div>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="tasks-heading" class="table-wrap table-wrap-tasks">
+              <table class="soc-table tasks-table">
+                <caption class="sr-only">A2A 1.0 PolicyApprovalAgent task history and SHA-256 execution receipts</caption>
                 <thead>
                   <tr>
-                    <th>Time (UTC)</th>
-                    <th>State</th>
-                    <th>Policy / Action</th>
-                    <th>Summary / Guardrail</th>
-                    <th>Receipt (SHA-256)</th>
+                    <th scope="col">Time (UTC)</th>
+                    <th scope="col">A2A State</th>
+                    <th scope="col">Policy / Action</th>
+                    <th scope="col">Summary / Guardrail</th>
+                    <th scope="col">SHA-256 Receipt</th>
                   </tr>
                 </thead>
                 <tbody id="tasks-tbody">
                   <tr>
-                    <td colspan="5" class="empty-cell empty-cell-dark">No A2A tasks recorded yet.</td>
+                    <td colspan="5" class="empty-cell">No A2A tasks recorded yet.</td>
                   </tr>
                 </tbody>
               </table>
             </div>
           </article>
-        </div>
-      </div>
-    </section>
-  </main>
+        </section>
+      </main>
 
-  <!-- Band 5: Parchment Footer (#f5f5f7) -->
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-columns">
-        <div>
-          <h4 class="footer-heading">Control Plane</h4>
-          <p class="footer-copy">Dashboard 127.0.0.1:8000 · MCP v2 :8100 · Analyzer :9101 · Planner :9102 · Approval :9103</p>
+      <footer class="site-footer">
+        <div class="footer-grid">
+          <div>
+            <h2 class="footer-heading">Control Plane</h2>
+            <p class="footer-copy">Dashboard 127.0.0.1:8000 &middot; MCP v2 :8100 &middot; Analyzer :9101 &middot; Planner :9102 &middot; Approval :9103</p>
+          </div>
+          <div>
+            <h2 class="footer-heading">Security Boundary</h2>
+            <p class="footer-copy">Tier-3 Privilege Separation over Unix socket &middot; Admin Flush isolated from MCP tools &middot; 5-Category PolicyGate</p>
+          </div>
         </div>
-        <div>
-          <h4 class="footer-heading">Security Boundary</h4>
-          <p class="footer-copy">Tier-3 Privilege Separation over Unix socket · Admin Flush isolated from MCP agent tools · 5-Category Whitelist</p>
-        </div>
-      </div>
-      <div class="footer-legal">
-        <span>AIShield DDoS — Hybrid AI + Linux Kernel iptables-nft Defense</span>
-        <span>A2A 1.0 · MCP Python SDK v2</span>
-      </div>
+      </footer>
     </div>
-  </footer>
+  </div>
 
-  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <!-- Native Modal: Operator Access (declutters topbar) -->
+  <dialog id="operator-auth-dialog" class="soc-dialog" closedby="any" aria-labelledby="auth-dialog-title">
+    <form id="operator-auth-form" method="dialog" class="dialog-card">
+      <div class="dialog-head dialog-head-row">
+        <div>
+          <span id="auth-dialog-badge" class="pill pill-neutral">LOCKED</span>
+          <h1 id="auth-dialog-title">Operator Access</h1>
+        </div>
+        <button type="submit" value="cancel" class="btn btn-ghost btn-xs" aria-label="Close">Close &times;</button>
+      </div>
+      <div class="dialog-body">
+        <p id="auth-hint">Enter your <code class="mono">AISHIELD_ADMIN_TOKEN</code> to approve HITL rules (Beat 3), run Beat 4 whitelist stress tests, or execute Admin Flush (Beat 5).</p>
+        <label class="field-label" for="admin-token-input">AISHIELD_ADMIN_TOKEN</label>
+        <input
+          id="admin-token-input"
+          class="field-input mono"
+          type="password"
+          placeholder="Enter AISHIELD_ADMIN_TOKEN..."
+          autocomplete="off"
+          aria-describedby="auth-hint auth-error-msg"
+          autofocus
+        />
+        <p id="auth-error-msg" class="dialog-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-secondary">Cancel</button>
+        <button id="token-toggle-btn" type="button" class="btn btn-primary">Unlock Session</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Modal: Admin Flush Confirmation (Beat 5) -->
+  <dialog id="flush-confirm-dialog" class="soc-dialog" closedby="any" aria-labelledby="flush-dialog-title">
+    <form method="dialog" class="dialog-card">
+      <div class="dialog-head">
+        <span class="pill pill-danger">Tier-3 Helper Admin Action</span>
+        <h1 id="flush-dialog-title">Flush AISHIELD_DDOS chain?</h1>
+      </div>
+      <div class="dialog-body">
+        <p>Executes <code class="mono">POST /api/admin/flush</code> directly via the privileged Tier-3 Firewall Helper (never exposed to MCP AI tools) to clear all managed rules in <code class="mono">ns-victim</code>.</p>
+        <div class="dialog-callout">
+          <span>Active rules in AISHIELD_DDOS:</span>
+          <strong id="flush-rule-count" class="mono tabular">0</strong>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-secondary" autofocus>Cancel</button>
+        <button type="submit" value="confirm" class="btn btn-danger">Flush AISHIELD_DDOS</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Modal: 5-Beat Live Demo Runbook Guide -->
+  <dialog id="demo-guide-dialog" class="soc-dialog soc-dialog-wide" closedby="any" aria-labelledby="demo-guide-title">
+    <form method="dialog" class="dialog-card">
+      <div class="dialog-head dialog-head-row">
+        <div>
+          <span class="pill pill-brand">demo_runbook.md</span>
+          <h1 id="demo-guide-title">5-Beat Closed-Loop Live Demo Guide</h1>
+        </div>
+        <button type="submit" value="close" class="btn btn-ghost btn-xs" aria-label="Close guide" autofocus>Close &times;</button>
+      </div>
+      <div class="dialog-body demo-guide-body">
+        <div class="demo-beat-card">
+          <div class="demo-beat-head">
+            <strong>Beat 1 &mdash; Clean Baseline Verification</strong>
+            <button type="button" class="btn btn-secondary btn-xs" data-copy-cmd="sudo ip netns exec ns-victim iptables-nft -L AISHIELD_DDOS -v -n">Copy Check Cmd</button>
+          </div>
+          <p>Confirm <code class="mono">10.200.0.20</code> stays <strong>HTTP 200 OK (&lt; 10 ms)</strong>, flat RPS chart, <code class="mono">AnalyzerAgent</code> = <strong>NORMAL</strong>, and <code class="mono">AISHIELD_DDOS</code> empty.</p>
+        </div>
+
+        <div class="demo-beat-card">
+          <div class="demo-beat-head">
+            <strong>Beat 2 &mdash; Single-IP HTTP Flood &amp; Auto block_ip (POL-001)</strong>
+            <button type="button" class="btn btn-secondary btn-xs" data-copy-cmd="sudo ip netns exec ns-attacker .venv/bin/python scripts/launch_attack.py --mode http-flood --target-host 10.200.0.10 --http-port 8080 --duration 15 --concurrency 20">Copy Flood Cmd</button>
+          </div>
+          <p>Launch flood from <code class="mono">10.200.0.50</code>. Watch ML detect <strong>HTTP_FLOOD</strong> (2 windows) &rarr; autonomous <strong>POL-001 block_ip</strong> &rarr; kernel DROP counter increments while <code class="mono">10.200.0.20</code> recovers.</p>
+        </div>
+
+        <div class="demo-beat-card">
+          <div class="demo-beat-head">
+            <strong>Beat 3 &mdash; Distributed Flood &amp; HITL rate_limit_port (POL-002 / POL-003)</strong>
+            <div class="proof-cell-group">
+              <button type="button" class="btn btn-secondary btn-xs" data-copy-cmd="sudo ip netns exec ns-attacker .venv/bin/python scripts/launch_attack.py --mode distributed-http --target-host 10.200.0.10 --http-port 8080 --duration 20 --concurrency 25">Copy Dist HTTP</button>
+              <button type="button" class="btn btn-secondary btn-xs" data-copy-cmd="sudo ip netns exec ns-attacker .venv/bin/python scripts/launch_attack.py --mode udp-flood --target-host 10.200.0.10 --udp-port 9090 --duration 15 --pps 600">Copy UDP Flood</button>
+            </div>
+          </div>
+          <p>Sign in via <strong>Operator Sign In</strong>, launch distributed flood (<code class="mono">10.200.0.50&ndash;54</code>), and click <strong>Approve</strong> in the HITL Queue to activate per-source <code class="mono">hashlimit</code> while <code class="mono">10.200.0.20</code> stays exempted.</p>
+        </div>
+
+        <div class="demo-beat-card">
+          <div class="demo-beat-head">
+            <strong>Beat 4 &mdash; Anti-Self-DoS Policy Gate Stress Test</strong>
+            <span class="pill pill-warn">UI Button</span>
+          </div>
+          <p>Click <strong>Beat 4: Test Whitelist</strong> in the topbar. Verify <code class="mono">PolicyApprovalAgent</code> rejects targeting <code class="mono">10.200.0.1</code> (<code class="mono">TASK_STATE_REJECTED</code>, <code class="mono">protected_sources</code>) with zero kernel rule mutation.</p>
+        </div>
+
+        <div class="demo-beat-card">
+          <div class="demo-beat-head">
+            <strong>Beat 5 &mdash; Audit Trail &amp; Clean Teardown</strong>
+            <button type="button" class="btn btn-secondary btn-xs" data-copy-cmd="make lab-down && ip netns list">Copy Teardown</button>
+          </div>
+          <p>Click <strong>Details</strong> on any Audit Trail row to inspect the 64-char SHA-256 receipt &amp; A2A JSON, optionally click <strong>Admin Flush</strong>, then press <code class="mono">Ctrl+C</code> / run <code class="mono">make lab-down</code>.</p>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Modal: Technical Activity & Receipt Inspector -->
+  <dialog id="task-inspector-dialog" class="soc-dialog soc-dialog-wide" closedby="any" aria-labelledby="inspector-title">
+    <form method="dialog" class="dialog-card">
+      <div class="dialog-head dialog-head-row">
+        <div>
+          <span id="inspector-state-pill" class="pill pill-neutral">Activity</span>
+          <h1 id="inspector-title">Technical Verification Details</h1>
+        </div>
+        <button type="submit" value="close" class="btn btn-ghost btn-xs" aria-label="Close details" autofocus>Close &times;</button>
+      </div>
+      <div class="dialog-body">
+        <dl class="inspector-meta">
+          <div><dt>Event ID</dt><dd id="insp-task-id" class="mono">--</dd></div>
+          <div><dt>Timestamp (UTC)</dt><dd id="insp-updated" class="mono">--</dd></div>
+          <div><dt>Policy &amp; Action</dt><dd id="insp-policy" class="mono">--</dd></div>
+          <div><dt>Safety Check</dt><dd id="insp-category" class="mono">--</dd></div>
+        </dl>
+        <div class="inspector-block">
+          <div class="inspector-block-head">
+            <span>Cryptographic Proof (SHA-256 Receipt)</span>
+            <button id="insp-copy-receipt" type="button" class="btn btn-secondary btn-xs">Copy Hash</button>
+          </div>
+          <code id="insp-receipt" class="receipt-full mono">--</code>
+        </div>
+        <div class="inspector-block">
+          <div class="inspector-block-head"><span>Decision Summary</span></div>
+          <p id="insp-summary" class="inspector-text">--</p>
+        </div>
+        <details class="tech-details">
+          <summary>Raw A2A JSON Record</summary>
+          <pre id="insp-json" class="inspector-json mono">{}</pre>
+        </details>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Accessible Top-Layer Popover Notifications + SR Live Announcer -->
+  <div id="toast-container" class="toast-container" popover="manual" role="region" aria-label="Notifications"></div>
+  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>

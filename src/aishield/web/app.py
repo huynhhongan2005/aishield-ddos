@@ -292,10 +292,23 @@ class DashboardBackend:
                 self.history.append(point)
             history_copy = list(self.history)
 
+        detection = (
+            getattr(self.analyzer, "last_detection", None)
+            if self.analyzer is not None
+            else None
+        )
+        ml_detection: dict[str, Any] | None = None
+        if detection is not None:
+            if hasattr(detection, "model_dump"):
+                ml_detection = detection.model_dump(mode="json")
+            elif isinstance(detection, dict):
+                ml_detection = dict(detection)
+
         return {
             "timestamp": now_iso,
             "firewall_mode": self.settings.firewall_mode,
             "telemetry": telemetry,
+            "ml_detection": ml_detection,
             "rules": rules,
             "pending_hitl": pending_hitl,
             "tasks": tasks,

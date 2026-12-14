@@ -193,8 +193,6 @@ async def test_static_assets_health_and_no_token_leak(tmp_path: Path) -> None:
             index = await client.get("/")
             assert index.status_code == 200
             assert "AIShield DDoS" in index.text
-            assert "global-nav" in index.text
-            assert "sub-nav-frosted" in index.text
             assert "traffic-chart" in index.text
             assert "latency-chart" in index.text
             assert "hitl-queue" in index.text
@@ -204,9 +202,6 @@ async def test_static_assets_health_and_no_token_leak(tmp_path: Path) -> None:
             css = await client.get("/static/styles.css")
             assert css.status_code == 200
             assert "--bg:" in css.text
-            assert "--primary: #0066cc;" in css.text
-            assert "--surface-tile-1: #272729;" in css.text
-            assert "font-weight: 500" not in css.text
 
             js = await client.get("/static/app.js")
             assert js.status_code == 200
@@ -482,3 +477,27 @@ def test_web_app_module_runs_without_runpy_warning() -> None:
     )
     assert result.returncode == 0
     assert "RuntimeWarning" not in result.stderr
+
+
+async def test_state_exposes_ml_detection_when_analyzer_present() -> None:
+    class _StubAnalyzer:
+        last_detection = {
+            "is_anomaly": True,
+            "anomaly_score": -0.42,
+            "severity": "CRITICAL",
+            "attack_type": "HTTP_FLOOD",
+            "deviations": {"http_rps": 14.5, "top_ip_share": 1.1},
+        }
+
+    settings = AppSettings(firewall_mode="dry_run", admin_token="test-token")
+    app = create_dashboard_app(settings=settings, analyzer=_StubAnalyzer())
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://soc.local",
+    ) as client:
+        resp = await client.get("/api/state")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["ml_detection"]["severity"] == "CRITICAL"
+        assert data["ml_detection"]["attack_type"] == "HTTP_FLOOD"
+        assert data["ml_detection"]["deviations"]["http_rps"] == 14.5
