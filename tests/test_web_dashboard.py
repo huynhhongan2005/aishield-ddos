@@ -193,6 +193,8 @@ async def test_static_assets_health_and_no_token_leak(tmp_path: Path) -> None:
             index = await client.get("/")
             assert index.status_code == 200
             assert "AIShield DDoS" in index.text
+            assert "global-nav" in index.text
+            assert "sub-nav-frosted" in index.text
             assert "traffic-chart" in index.text
             assert "latency-chart" in index.text
             assert "hitl-queue" in index.text
@@ -202,6 +204,9 @@ async def test_static_assets_health_and_no_token_leak(tmp_path: Path) -> None:
             css = await client.get("/static/styles.css")
             assert css.status_code == 200
             assert "--bg:" in css.text
+            assert "--primary: #0066cc;" in css.text
+            assert "--surface-tile-1: #272729;" in css.text
+            assert "font-weight: 500" not in css.text
 
             js = await client.get("/static/app.js")
             assert js.status_code == 200
