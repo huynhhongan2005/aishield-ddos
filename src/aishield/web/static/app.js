@@ -254,7 +254,14 @@
       animation: false,
       plugins: {
         legend: {
-          labels: { color: "#cccccc", font: appleFont, boxWidth: 12, usePointStyle: true },
+          labels: {
+            color: "#cccccc",
+            font: appleFont,
+            boxWidth: 16,
+            boxHeight: 2,
+            usePointStyle: true,
+            pointStyle: "line",
+          },
         },
       },
       scales: {

@@ -537,12 +537,13 @@ body {
 }
 
 .card-caption {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.43;
-  letter-spacing: -0.224px;
+  letter-spacing: -0.2px;
   color: var(--ink-muted-48);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .health-ok {
