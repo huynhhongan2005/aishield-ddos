@@ -66,7 +66,7 @@
     return d.toISOString().slice(11, 19);
   }
 
-  function showToast(message, variant = "info") {
+  function showToast(message, variant = "ok") {
     const el = document.createElement("div");
     el.className = `toast toast-${variant}`;
     el.textContent = message;
@@ -84,7 +84,9 @@
     const token = getAdminToken();
     const unlocked = token.length > 0;
     dom.authState.textContent = unlocked ? "UNLOCKED" : "LOCKED";
-    dom.authState.className = unlocked ? "pill pill-unlocked" : "pill pill-locked";
+    dom.authState.className = unlocked
+      ? "auth-indicator auth-unlocked"
+      : "auth-indicator auth-locked";
     dom.tokenToggleBtn.textContent = unlocked ? "Lock" : "Unlock";
     dom.tokenInput.value = unlocked ? "••••••••••••••••" : "";
     dom.tokenInput.disabled = unlocked;
@@ -160,7 +162,7 @@
     }
   });
 
-  // Fallback Canvas 2D renderer when Chart.js CDN is unreachable in offline labs.
+  // Fallback Canvas 2D renderer styled for Apple Dark Tile 2 (#2a2a2c) when offline.
   function drawFallbackChart(canvas, labels, seriesList, ySuffix = "") {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -174,7 +176,7 @@
     }
 
     ctx.clearRect(0, 0, width, height);
-    const pad = { top: 20, right: 16, bottom: 26, left: 46 };
+    const pad = { top: 20, right: 16, bottom: 26, left: 48 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
 
@@ -188,10 +190,10 @@
     }
     maxVal *= 1.15;
 
-    ctx.strokeStyle = "rgba(142, 161, 192, 0.18)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.1)";
     ctx.lineWidth = 1;
-    ctx.fillStyle = "#8ea1c0";
-    ctx.font = "11px monospace";
+    ctx.fillStyle = "#cccccc";
+    ctx.font = '11px "SF Pro Text", system-ui, -apple-system, sans-serif';
     for (let i = 0; i <= 4; i++) {
       const y = pad.top + (plotH * i) / 4;
       ctx.beginPath();
@@ -205,8 +207,12 @@
     for (const s of seriesList) {
       const pts = s.data;
       if (!pts.length) continue;
+      ctx.save();
       ctx.strokeStyle = s.color;
       ctx.lineWidth = 2;
+      if (s.dashed) {
+        ctx.setLineDash([5, 4]);
+      }
       ctx.beginPath();
       let started = false;
       pts.forEach((v, idx) => {
@@ -224,10 +230,11 @@
         }
       });
       ctx.stroke();
+      ctx.restore();
     }
 
     if (labels.length > 0) {
-      ctx.fillStyle = "#8ea1c0";
+      ctx.fillStyle = "#cccccc";
       ctx.fillText(labels[0], pad.left, height - 6);
       ctx.fillText(labels[labels.length - 1], width - pad.right - 56, height - 6);
     }
@@ -237,24 +244,28 @@
     if (typeof window.Chart === "undefined") {
       return;
     }
+    const appleFont = {
+      family: '"SF Pro Text", system-ui, -apple-system, BlinkMacSystemFont, "Inter", sans-serif',
+      size: 11,
+    };
     const commonOptions = {
       responsive: true,
       maintainAspectRatio: false,
       animation: false,
       plugins: {
         legend: {
-          labels: { color: "#cbd5e1", font: { family: "monospace", size: 11 } },
+          labels: { color: "#cccccc", font: appleFont, boxWidth: 12, usePointStyle: true },
         },
       },
       scales: {
         x: {
-          ticks: { color: "#8ea1c0", maxTicksLimit: 8, font: { family: "monospace", size: 10 } },
-          grid: { color: "rgba(34, 49, 79, 0.45)" },
+          ticks: { color: "#cccccc", maxTicksLimit: 8, font: appleFont },
+          grid: { color: "rgba(255, 255, 255, 0.08)" },
         },
         y: {
           beginAtZero: true,
-          ticks: { color: "#8ea1c0", font: { family: "monospace", size: 10 } },
-          grid: { color: "rgba(34, 49, 79, 0.45)" },
+          ticks: { color: "#cccccc", font: appleFont },
+          grid: { color: "rgba(255, 255, 255, 0.08)" },
         },
       },
     };
@@ -267,8 +278,9 @@
           {
             label: "HTTP RPS",
             data: [],
-            borderColor: "#22d3ee",
-            backgroundColor: "rgba(34, 211, 238, 0.14)",
+            borderColor: "#2997ff",
+            backgroundColor: "rgba(41, 151, 255, 0.12)",
+            borderWidth: 2,
             fill: true,
             tension: 0.25,
             pointRadius: 1.5,
@@ -276,9 +288,11 @@
           {
             label: "UDP PPS",
             data: [],
-            borderColor: "#a855f7",
-            backgroundColor: "rgba(168, 85, 247, 0.12)",
-            fill: true,
+            borderColor: "#cccccc",
+            backgroundColor: "rgba(204, 204, 204, 0.06)",
+            borderWidth: 1.75,
+            borderDash: [5, 4],
+            fill: false,
             tension: 0.25,
             pointRadius: 1.5,
           },
@@ -295,8 +309,9 @@
           {
             label: "ns-client Latency (ms)",
             data: [],
-            borderColor: "#10b981",
-            backgroundColor: "rgba(16, 185, 129, 0.15)",
+            borderColor: "#2997ff",
+            backgroundColor: "rgba(41, 151, 255, 0.12)",
+            borderWidth: 2,
             fill: true,
             tension: 0.25,
             spanGaps: true,
@@ -329,31 +344,31 @@
       latencyChart.update("none");
     } else {
       drawFallbackChart(dom.trafficCanvas, labels, [
-        { color: "#22d3ee", data: httpData },
-        { color: "#a855f7", data: udpData },
+        { color: "#2997ff", data: httpData, dashed: false },
+        { color: "#cccccc", data: udpData, dashed: true },
       ]);
       drawFallbackChart(
         dom.latencyCanvas,
         labels,
-        [{ color: "#10b981", data: latData }],
+        [{ color: "#2997ff", data: latData, dashed: false }],
         "ms"
       );
     }
   }
 
-  function statePillClass(state) {
-    if (state === "TASK_STATE_COMPLETED") return "pill pill-ok";
-    if (state === "TASK_STATE_INPUT_REQUIRED") return "pill pill-warn";
+  function darkStateBadgeClass(state) {
+    if (state === "TASK_STATE_COMPLETED") return "badge badge-dark-ok";
+    if (state === "TASK_STATE_INPUT_REQUIRED") return "badge badge-dark-warn";
     if (state === "TASK_STATE_REJECTED" || state === "TASK_STATE_FAILED") {
-      return "pill pill-danger";
+      return "badge badge-dark-danger";
     }
-    return "pill pill-neutral";
+    return "badge badge-dark-neutral";
   }
 
   function renderHitlQueue(pendingTasks) {
     dom.hitlBadge.textContent = `${pendingTasks.length} pending`;
-    dom.hitlBadge.className = pendingTasks.length > 0 ? "pill pill-warn" : "pill pill-neutral";
-    dom.kpiHitlCard.classList.toggle("alert-pulse", pendingTasks.length > 0);
+    dom.hitlBadge.className = pendingTasks.length > 0 ? "badge badge-warn" : "badge badge-neutral";
+    dom.kpiHitlCard.classList.toggle("alert-highlight", pendingTasks.length > 0);
 
     if (!pendingTasks.length) {
       dom.hitlQueue.innerHTML =
@@ -372,15 +387,15 @@
           <div class="hitl-item" data-task-id="${escapeHtml(task.id)}">
             <div class="hitl-top">
               <span class="hitl-title">${escapeHtml(p.policy_id || "POLICY")} · ${escapeHtml(p.action || "mitigation")}</span>
-              <span class="pill pill-warn">INPUT_REQUIRED</span>
+              <span class="badge badge-warn">INPUT_REQUIRED</span>
             </div>
             <div class="hitl-reason">${escapeHtml(p.reason || task.summary || "HITL confirmation requested")}</div>
             <div class="hitl-meta">Target: ${escapeHtml(target)} · Task: ${escapeHtml(task.id.slice(0, 8))}</div>
             <div class="hitl-actions">
-              <button class="btn btn-approve" data-hitl-action="approve" data-task-id="${escapeHtml(task.id)}">
+              <button class="btn btn-primary" data-hitl-action="approve" data-task-id="${escapeHtml(task.id)}">
                 Approve &amp; Enforce
               </button>
-              <button class="btn btn-reject" data-hitl-action="reject" data-task-id="${escapeHtml(task.id)}">
+              <button class="btn btn-pearl-capsule" data-hitl-action="reject" data-task-id="${escapeHtml(task.id)}">
                 Reject
               </button>
             </div>
@@ -428,12 +443,13 @@
             ? `${r.ttl_remaining_seconds}s`
             : "persistent";
         const target = r.port ? `${r.target} (${r.rate || ""})` : r.target;
+        const badgeCls = r.action === "DROP_IP" ? "badge badge-danger" : "badge badge-warn";
         return `
           <tr>
             <td class="mono">${escapeHtml(r.rule_id)}</td>
-            <td><span class="pill ${r.action === "DROP_IP" ? "pill-danger" : "pill-warn"}">${escapeHtml(r.action)}</span></td>
+            <td><span class="${badgeCls}">${escapeHtml(r.action)}</span></td>
             <td class="mono">${escapeHtml(target)}</td>
-            <td class="counter-hot">${Number(r.packets_dropped || 0).toLocaleString()}</td>
+            <td class="counter-accent">${Number(r.packets_dropped || 0).toLocaleString()}</td>
             <td class="mono">${escapeHtml(formatBytes(r.bytes_dropped || 0))}</td>
             <td class="mono">${escapeHtml(ttl)}</td>
             <td class="mono">${escapeHtml(r.comment || `aishield:${r.rule_id}`)}</td>
@@ -446,7 +462,7 @@
   function renderTopSources(sources) {
     if (!sources || !sources.length) {
       dom.topSourcesList.innerHTML =
-        '<div class="empty-state">No active source IPs observed.</div>';
+        '<div class="empty-state empty-state-dark">No active source IPs observed.</div>';
       return;
     }
     dom.topSourcesList.innerHTML = sources
@@ -456,8 +472,8 @@
         return `
           <div class="source-row">
             <div class="source-meta">
-              <span>${escapeHtml(s.ip)}</span>
-              <span>${Number(s.packets || 0)} pkts (${pct}%)</span>
+              <span class="mono">${escapeHtml(s.ip)}</span>
+              <span class="source-meta-muted">${Number(s.packets || 0)} pkts (${pct}%)</span>
             </div>
             <div class="source-bar-bg">
               <div class="source-bar-fill" style="width: ${pct}%"></div>
@@ -472,7 +488,7 @@
     dom.tasksBadge.textContent = `${tasks.length} tasks`;
     if (!tasks.length) {
       dom.tasksTbody.innerHTML =
-        '<tr><td colspan="5" class="empty-cell">No A2A tasks recorded yet.</td></tr>';
+        '<tr><td colspan="5" class="empty-cell empty-cell-dark">No A2A tasks recorded yet.</td></tr>';
       return;
     }
 
@@ -484,15 +500,15 @@
           ? `${p.policy_id} · ${p.action || ""}`
           : t.metadata?.policy_id || "--";
         const violation = t.violated_category
-          ? `<span class="pill pill-danger">${escapeHtml(t.violated_category)}</span> `
+          ? `<span class="badge badge-dark-danger">${escapeHtml(t.violated_category)}</span> `
           : "";
         const receipt = t.receipt_sha256
-          ? `<span class="mono" title="${escapeHtml(t.receipt_sha256)}">${escapeHtml(t.receipt_sha256.slice(0, 14))}…</span>`
+          ? `<span class="receipt-link-dark" title="${escapeHtml(t.receipt_sha256)}">${escapeHtml(t.receipt_sha256.slice(0, 14))}…</span>`
           : '<span class="mono">--</span>';
         return `
           <tr>
             <td class="mono">${escapeHtml(shortTime(t.updatedAt))}</td>
-            <td><span class="${statePillClass(t.state)}">${escapeHtml(t.state.replace("TASK_STATE_", ""))}</span></td>
+            <td><span class="${darkStateBadgeClass(t.state)}">${escapeHtml(t.state.replace("TASK_STATE_", ""))}</span></td>
             <td class="mono">${escapeHtml(policyLabel)}</td>
             <td>${violation}${escapeHtml(t.summary || t.outcome?.reason || "")}</td>
             <td>${receipt}</td>
@@ -529,11 +545,13 @@
       dom.kpiClientHealth.textContent = probe.healthy
         ? `HTTP ${probe.status_code} · HEALTHY`
         : `HTTP ${probe.status_code} · DEGRADED`;
-      dom.kpiClientHealth.style.color = probe.healthy ? "#6ee7b7" : "#fca5a5";
+      dom.kpiClientHealth.className = probe.healthy
+        ? "card-caption health-ok"
+        : "card-caption health-degraded";
     } else {
       dom.kpiClientLatency.innerHTML = `-- <small>ms</small>`;
       dom.kpiClientHealth.textContent = "Awaiting client probe";
-      dom.kpiClientHealth.style.color = "";
+      dom.kpiClientHealth.className = "card-caption";
     }
 
     dom.kpiDroppedPkts.textContent = Number(totals.total_packets_dropped || 0).toLocaleString();
@@ -568,7 +586,7 @@
     ws.addEventListener("open", () => {
       reconnectDelayMs = 1000;
       dom.wsStatus.textContent = "WS: LIVE";
-      dom.wsStatus.className = "pill pill-ok";
+      dom.wsStatus.className = "status-chip status-chip-ok";
     });
 
     ws.addEventListener("message", (event) => {
@@ -582,7 +600,7 @@
 
     ws.addEventListener("close", () => {
       dom.wsStatus.textContent = "WS: RECONNECTING";
-      dom.wsStatus.className = "pill pill-warn";
+      dom.wsStatus.className = "status-chip status-chip-warn";
       window.setTimeout(connectWebSocket, reconnectDelayMs);
       reconnectDelayMs = Math.min(reconnectDelayMs * 2, 10000);
     });
