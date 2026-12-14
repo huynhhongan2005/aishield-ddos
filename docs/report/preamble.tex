@@ -106,22 +106,24 @@
     skip=6pt
 }
 
-% Clean, low-noise code listing style
+% Clean, low-noise code listing style (no line numbers)
 \lstdefinestyle{codestyle}{
     backgroundcolor=\color{codebg},
     commentstyle=\color{codecomment},
     keywordstyle=\color{codekeyword}\bfseries,
-    numberstyle=\tiny\color{codegray},
     stringstyle=\color{codestring},
     basicstyle=\ttfamily\footnotesize\color{inkblack},
+    columns=flexible,
     breakatwhitespace=false,
     breaklines=true,
     captionpos=b,
     keepspaces=true,
-    numbers=left,
-    numbersep=8pt,
-    xleftmargin=12pt,
-    framexleftmargin=8pt,
+    numbers=none,
+    xleftmargin=4pt,
+    xrightmargin=4pt,
+    framexleftmargin=4pt,
+    framexrightmargin=4pt,
+    framesep=5pt,
     aboveskip=10pt,
     belowskip=8pt,
     showspaces=false,
