@@ -1,9 +1,43 @@
 \section*{Acknowledgements}
 \addcontentsline{toc}{section}{Acknowledgements}
-We sincerely thank our course supervisor and the faculty of the College of Information and Communication Technology (CICT), Can Tho University, for their guidance and support throughout the 2026 Essential Network Security course.
+We sincerely thank our course supervisor, \textbf{Dr. Noh}, and the faculty of the College of Information and Communication Technology (CICT), Can Tho University, for their guidance, constructive technical feedback, and academic support throughout the 2026 Essential Network Security course. Their emphasis on verifiable systems engineering encouraged us to validate every defense mechanism on a live Linux Netfilter testbed rather than relying solely on offline simulations.
 
-\vspace{1cm}
+\vspace{0.6cm}
 
 \section*{Abstract}
 \addcontentsline{toc}{section}{Abstract}
-This report presents \textbf{AIShield DDoS}, an AI + Legacy Hybrid Security System for Cloud DDoS Mitigation with Visualization. The system integrates Linux kernel packet filtering (\texttt{iptables-nft}) with local Machine Learning anomaly detection (Isolation Forest~\cite{liu2008isolation}), Model Context Protocol (MCP v2~\cite{mcp_spec}), and Agent-to-Agent (A2A 1.0~\cite{a2a_spec}) orchestration across an isolated Linux network namespace testbed. \textit{(Full quantitative results will be populated upon completion of experimental verification.)}
+Modern cloud workloads face volumetric and application-layer Distributed Denial-of-Service (DDoS) attacks that require rapid automated detection without sacrificing deterministic network safety. This report presents \textbf{AIShield DDoS}, an AI + Legacy Hybrid Security System for Cloud DDoS Mitigation with Visualization. Rather than granting AI agents unrestricted administrative access to host firewalls, the system enforces an OS-enforced privilege boundary between an unprivileged AI/MCP control plane and a narrow \texttt{CAP\_NET\_ADMIN} Unix-socket \texttt{iptables-nft} helper across an isolated Linux network namespace testbed (\texttt{br-cloud}, \texttt{10.200.0.0/24}, per-bridge IPv4 forwarding disabled via \texttt{net.ipv4.conf.br-cloud.forwarding=0}). Split network- and application-layer telemetry feeds a local 3-stage Machine Learning pipeline (\texttt{StandardScaler} + \texttt{IsolationForest}, frozen-baseline Z-score deviation indicators, and a dedicated rule-based attack classification layer) achieving sub-10 ms per-window inference ($5.60\text{ ms}$) with multi-second sustained confirmation ($\ge 2\text{ s}$ at \texttt{sustained\_windows=2}). Confirmed threats are coordinated via protocol-compliant Agent2Agent (A2A 1.0) JSON-RPC 2.0 agents, validated by a 5-category action-aware \texttt{PolicyGate} with Human-in-the-Loop (HITL) approval, and executed through an unprivileged Official Model Context Protocol (MCP SDK v2) Streamable HTTP server delegating over a restricted Unix domain socket to the privileged \texttt{iptables-nft} helper. Empirical evaluation confirms 126/126 automated non-privileged tests passing (0 warnings), a synthetic scenario-split held-out ML evaluation across 300 windows matching Z-score and static baselines ($\text{F1} = 1.0000$, $\text{FPR} = 0.0000$, average inference latency $5.60\text{ ms}$), and live WSL2 HTTP kernel enforcement dropping single-IP (\texttt{470 pkts / 54.4 KB} CLI snapshot; \texttt{510 pkts / 59.8 KB} on dashboard capture) and distributed (\texttt{579 pkts / 69.3 KB}) flood traffic while keeping the exempted legitimate client (\texttt{10.200.0.20}) continuously healthy at HTTP 200 OK ($1.7\text{--}4.3\text{ ms}$ steady snapshots; $7.6\text{--}8.2\text{ ms}$ transient peaks).
+
+\newpage
+\section*{List of Abbreviations}
+\addcontentsline{toc}{section}{List of Abbreviations}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{>{\leavevmode\bfseries\color{accentnavy}}p{3.3cm} >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{tblheadbg}
+\normalfont\textbf{Abbreviation} & \textbf{Full Term and Context} \\
+\midrule
+A2A & Agent2Agent Protocol (Specification v1.0, JSON-RPC 2.0) \\
+ASGI & Asynchronous Server Gateway Interface (Python Async Web Standard) \\
+CI & Continuous Integration (Automated Testing and Linting Pipeline) \\
+CIDR & Classless Inter-Domain Routing (IPv4 Subnet Prefix Notation) \\
+DDoS & Distributed Denial-of-Service \\
+E2E & End-to-End (Closed-Loop Integration Verification) \\
+FPR & False Positive Rate \\
+HITL & Human-in-the-Loop (Operator Approval Workflow) \\
+JSON-RPC & JavaScript Object Notation Remote Procedure Call (v2.0) \\
+KPI & Key Performance Indicator (SOC Dashboard Summary Metric) \\
+LLM & Large Language Model \\
+MCP & Model Context Protocol (Official Python SDK v2, Streamable HTTP) \\
+ML & Machine Learning (Local \texttt{StandardScaler} + \texttt{IsolationForest}) \\
+NIC & Network Interface Card (\texttt{/proc/net/dev} Kernel Counters) \\
+RPS / PPS & Requests Per Second / Packets Per Second \\
+SDK & Software Development Kit \\
+SHA-256 & Secure Hash Algorithm 256-bit (Execution Audit Receipt) \\
+SOC & Security Operations Center \\
+TP / FP / TN / FN & True Positive / False Positive / True Negative / False Negative \\
+TTL & Time-to-Live (Automatic Firewall Rule Expiration) \\
+WCAG & Web Content Accessibility Guidelines (v2.1 Level AA) \\
+WSL2 & Windows Subsystem for Linux 2 \\
+\bottomrule
+\end{tabularx}

@@ -20,25 +20,23 @@ compile_with_linux_pdflatex() {
     pdflatex -interaction=nonstopmode -halt-on-error -output-directory="${BUILD_DIR}" main.tex
 }
 
-compile_with_wsl_miktex() {
-    local win_pdflatex=""
+find_wsl_miktex() {
     if command -v pdflatex.exe >/dev/null 2>&1; then
-        win_pdflatex="$(command -v pdflatex.exe)"
-    else
-        # Common Windows MiKTeX user install paths via /mnt/c
-        for candidate in /mnt/c/Users/*/AppData/Local/Programs/MiKTeX/miktex/bin/x64/pdflatex.exe \
-                         "/mnt/c/Program Files/MiKTeX/miktex/bin/x64/pdflatex.exe"; do
-            if [ -x "${candidate}" ]; then
-                win_pdflatex="${candidate}"
-                break
-            fi
-        done
+        command -v pdflatex.exe
+        return 0
     fi
+    for candidate in /mnt/c/Users/*/AppData/Local/Programs/MiKTeX/miktex/bin/x64/pdflatex.exe \
+                     "/mnt/c/Program Files/MiKTeX/miktex/bin/x64/pdflatex.exe"; do
+        if [ -x "${candidate}" ]; then
+            echo "${candidate}"
+            return 0
+        fi
+    done
+    return 1
+}
 
-    if [ -z "${win_pdflatex}" ]; then
-        return 1
-    fi
-
+compile_with_wsl_miktex() {
+    local win_pdflatex="$1"
     local win_bibtex="${win_pdflatex%pdflatex.exe}bibtex.exe"
     # Stage to a temporary Windows-friendly directory because MiKTeX rejects UNC \\wsl.localhost CWD
     local tmp_win_dir="/mnt/c/Windows/Temp/aishield_latex_build"
@@ -47,24 +45,29 @@ compile_with_wsl_miktex() {
     cp -r "${REPORT_DIR}/." "${tmp_win_dir}/"
 
     pushd "${tmp_win_dir}" >/dev/null
-    "${win_pdflatex}" -interaction=nonstopmode -halt-on-error main.tex >/dev/null
-    if [ -x "${win_bibtex}" ]; then
-        "${win_bibtex}" main >/dev/null || true
+    if ! "${win_pdflatex}" -interaction=nonstopmode -halt-on-error main.tex >/tmp/aishield_latex.log 2>&1; then
+        tail -n 35 /tmp/aishield_latex.log >&2
+        popd >/dev/null
+        rm -rf "${tmp_win_dir}"
+        return 1
     fi
-    "${win_pdflatex}" -interaction=nonstopmode -halt-on-error main.tex >/dev/null
-    "${win_pdflatex}" -interaction=nonstopmode -halt-on-error main.tex >/dev/null
+    if [ -x "${win_bibtex}" ]; then
+        "${win_bibtex}" main >>/tmp/aishield_latex.log 2>&1 || true
+    fi
+    "${win_pdflatex}" -interaction=nonstopmode -halt-on-error main.tex >>/tmp/aishield_latex.log 2>&1
+    "${win_pdflatex}" -interaction=nonstopmode -halt-on-error main.tex >>/tmp/aishield_latex.log 2>&1
     popd >/dev/null
 
     cp "${tmp_win_dir}/main.pdf" "${BUILD_DIR}/main.pdf"
-    rm -rf "${tmp_win_dir}"
-    return 0
+    rm -rf "${tmp_win_dir}" /tmp/aishield_latex.log
 }
 
 if command -v pdflatex >/dev/null 2>&1; then
     echo "[INFO] Compiling LaTeX report using native Linux pdflatex..."
     compile_with_linux_pdflatex
-elif compile_with_wsl_miktex; then
-    echo "[INFO] Compiled LaTeX report using Windows MiKTeX via WSL2 interop."
+elif WIN_PDFLATEX="$(find_wsl_miktex)"; then
+    echo "[INFO] Compiling LaTeX report using Windows MiKTeX via WSL2 interop..."
+    compile_with_wsl_miktex "${WIN_PDFLATEX}"
 else
     echo "[ERROR] Neither Linux pdflatex nor Windows MiKTeX pdflatex.exe was found." >&2
     echo "        Install TeX Live (sudo apt install texlive-latex-extra) or MiKTeX." >&2

@@ -1,3 +1,169 @@
-\section{Core Implementation and Algorithms}
+\subsection{Original Reference Patterns and Specifications}
+Rather than copying an existing monolithic firewall script, AIShield DDoS is engineered directly against five official open specifications and standard library patterns (illustrated in Listings~\ref{lst:mcp_ref}--\ref{lst:a2a_ref}):
+\begin{itemize}[leftmargin=1.4em, itemsep=3pt]
+    \item \textbf{Official MCP Python SDK v2 (\texttt{mcp>=2.0}):} Exposes callable tools via \texttt{from mcp.server import MCPServer} and Streamable HTTP (\texttt{mcp.streamable\_http\_app})~\cite{mcp_spec}.
+    \item \textbf{Agent2Agent (A2A) Protocol v1.0:} Standardizes agent discovery (\texttt{GET /.well-known/agent-card.json}) and stateful JSON-RPC 2.0 task execution (\texttt{POST /a2a/jsonrpc} with header \texttt{A2A-Version: 1.0})~\cite{a2a_spec,jsonrpc2}.
+    \item \textbf{Scikit-learn Isolation Forest:} Unsupervised tree-based anomaly detection using \texttt{StandardScaler} and \texttt{IsolationForest.decision\_function()}~\cite{liu2008isolation,pedregosa2011scikit}.
+    \item \textbf{Linux Netfilter \texttt{iptables-nft}:} Kernel packet filtering using \texttt{-m comment}, \texttt{-m hashlimit --hashlimit-mode srcip}, and exact byte/packet counters (\texttt{-L -v -n -x})~\cite{netfilter_iptables}.
+    \item \textbf{Modern Web Standards \& WCAG 2.1 AA:} FastAPI WebSocket streaming~\cite{fastapi_docs}, Chart.js~\cite{chartjs_docs}, native HTML \texttt{<dialog closedby="any">}, Top-Layer \texttt{popover="manual"} notifications, CSS container queries, and verified WCAG 2.1 AA contrast ratios~\cite{w3c_wcag21}.
+\end{itemize}
 
-\textit{[To be populated with final source code excerpts, ML feature engineering equations, iptables-nft hashlimit semantics, and A2A/MCP orchestration logic after implementation completion.]}
+\begin{lstlisting}[language=Python, float=htbp, label=lst:mcp_ref, caption={Reference Pattern: Official MCP SDK v2 Server Registration}]
+from mcp.server import MCPServer
+
+mcp = MCPServer("example-server")
+
+@mcp.tool()
+def ping(target: str) -> str:
+    return f"ok:{target}"
+
+app = mcp.streamable_http_app(streamable_http_path="/mcp", json_response=True)
+\end{lstlisting}
+
+\begin{lstlisting}[float=htbp, label=lst:a2a_ref, caption={Reference Wire Contract: A2A 1.0 JSON-RPC 2.0 Task Request (\texttt{POST /a2a/jsonrpc})}]
+# Header: A2A-Version: 1.0 | Content-Type: application/json
+{
+  "jsonrpc": "2.0",
+  "id": "req-001",
+  "method": "message/send",
+  "params": {
+    "message": {
+      "role": "agent",
+      "metadata": { "message_type": "threat.alert" },
+      "parts": [{
+        "kind": "data",
+        "data": { "attack_type": "HTTP_FLOOD", "severity": "CRITICAL", "anomaly_score": -0.24 }
+      }]
+    }
+  }
+}
+\end{lstlisting}
+
+\subsection{Core Implementation Source Code}
+Table~\ref{tab:module_overview} summarizes the modular repository layout across shared configuration and all three development tracks.
+
+\input{tables/module_overview}
+
+Listings~\ref{lst:mcp_tool}--\ref{lst:ml_detector} present four verbatim excerpts from our custom implementation demonstrating the MCP tool boundary, IP/CIDR checks inside the 5-category \texttt{PolicyGate} (category 5, \texttt{protected\_service\_ports}, is enforced inside \texttt{PolicyGate.evaluate()} for \texttt{rate\_limit\_port}), non-shell Linux kernel enforcement, and the 3-stage local ML pipeline.
+
+\begin{lstlisting}[language=Python, float=htbp, label=lst:mcp_tool, caption={Tier-2 MCP v2 Server Tool Boundary \& Auto-Exemption (\texttt{src/aishield/mcp\_server/server.py})}]
+@mcp.tool()
+def rate_limit_port(
+    port: int,
+    protocol: str = "tcp",
+    rate: str = "25/sec",
+    burst: int = 40,
+    exempt_ips: list[str] | None = None,
+    reason: str = "Per-source hashlimit flood mitigation",
+) -> str:
+    """Apply per-source hashlimit throttling on a protected port with client exemptions."""
+    merged_exempt = list(dict.fromkeys([*default_exempt, *(exempt_ips or [])]))
+    res = executor(
+        "rate_limit_port",
+        {
+            "port": port, "protocol": protocol, "rate": rate,
+            "burst": burst, "exempt_ips": merged_exempt, "reason": reason,
+        },
+    )
+    return res.model_dump_json()
+# Note: admin_flush_chain is intentionally NOT registered as an MCP agent tool.
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python, float=htbp, label=lst:policy_gate, caption={IP/CIDR Whitelist Checks Inside the 5-Category PolicyGate (\texttt{src/aishield/firewall/policy\_gate.py})}]
+if _ip_in_entries(addr, self.whitelist.protected_sources):
+    return (
+        "protected_sources",
+        f"Whitelist Violation: {ip_str} is in protected_sources and must never be blocked.",
+    )
+if _ip_in_entries(addr, self.whitelist.protected_destinations):
+    return (
+        "protected_destinations",
+        f"Whitelist Violation: {ip_str} is in protected_destinations "
+        "(victim service outage prevention).",
+    )
+if _ip_in_entries(addr, self.whitelist.legitimate_client_exemptions):
+    return (
+        "legitimate_client_exemptions",
+        f"Whitelist Violation: {ip_str} is in legitimate_client_exemptions.",
+    )
+if _ip_in_entries(addr, self.whitelist.management_cidrs):
+    return (
+        "management_cidrs",
+        f"Whitelist Violation: {ip_str} falls inside management_cidrs.",
+    )
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python, float=htbp, label=lst:iptables_nft, caption={Safe Non-Shell \texttt{iptables-nft} Per-Source Rate Limiting (\texttt{src/aishield/firewall/adapters/iptables\_nft.py})}]
+for exempt_ip in req.exempt_ips:
+    self._ensure_exempt_ip_locked(exempt_ip)  # inserts top-of-chain -j ACCEPT rule
+
+rule_id = self._rl_rule_id(req.port, req.protocol)  # e.g., "rl_tcp_8080"
+comment = f"{self.comment_prefix}{rule_id}"
+self._delete_rules_by_comment_locked(comment)
+
+spec = [
+    "-p", req.protocol, "--dport", str(req.port),
+    "-m", "hashlimit",
+    "--hashlimit-above", req.rate,
+    "--hashlimit-burst", str(req.burst),
+    "--hashlimit-mode", "srcip",
+    "--hashlimit-name", rule_id,
+    "-m", "comment", "--comment", comment, "-j", "DROP",
+]
+res = self._run(["-A", self.chain_name, *spec])  # shell=False argv list
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python, float=htbp, label=lst:ml_detector, caption={Three-Stage Local ML Detection \& Frozen-Baseline Deviations (\texttt{src/aishield/ml/detector.py})}]
+feature_dict = extract_feature_dict(snapshot)
+vector = feature_dict_to_vector(feature_dict).reshape(1, -1)
+score = validate_finite_float(
+    "anomaly_score", float(self.pipeline.decision_function(vector)[0])
+)
+raw_is_anomaly = score < self.anomaly_score_threshold
+attack_type = classify_attack(
+    raw_is_anomaly, snapshot, min_top_ip_share=self.min_top_ip_share
+)
+is_anomaly = raw_is_anomaly and attack_type != "NORMAL"
+severity = (
+    score_to_severity(score, self.anomaly_score_threshold) if is_anomaly else "NORMAL"
+)
+deviations = compute_baseline_deviations(feature_dict, self.baseline_stats)
+\end{lstlisting}
+
+\subsection{Explanation of Main Logics}
+
+\paragraph{1. Traffic Feature Engineering (1s Sliding Window):}
+Each telemetry snapshot produces a 6-dimensional vector $\mathbf{x} = [\text{http\_rps},\, \text{udp\_pps},\, \text{bytes\_per\_sec},\, H_{\text{norm}},\, s_{\max},\, b]$, where $s_{\max} = \texttt{top\_ip\_share}$ and $b = \texttt{burst\_ratio}$. Normalized source-IP Shannon entropy $H_{\text{norm}} \in [0, 1]$~\cite{shannon1948mathematical,feinstein2003statistical,lakhina2005mining} distinguishes single-source floods ($H_{\text{norm}} \to 0$) from distributed multi-source floods ($H_{\text{norm}} \to 1$):
+\begin{equation}
+    H_{\text{norm}} =
+    \begin{cases}
+        0, & \text{if } K \le 1, \\[4pt]
+        -\dfrac{1}{\log_2 K} \displaystyle\sum_{j=1}^{K} p_j \log_2 p_j, & \text{if } K > 1,
+    \end{cases}
+\end{equation}
+where $K$ is the number of distinct source IPs in the window and $p_j$ is the packet share of source $j$. The zero-safe burst ratio $b$ quantifies intra-window traffic spikiness by comparing the peak $100\text{ ms}$ sub-window event rate against the 1-second window average event rate (\texttt{src/aishield/telemetry/collector.py}):
+\begin{equation}
+    b =
+    \begin{cases}
+        0, & \text{if } N = 0, \\[6pt]
+        \dfrac{\max_{k=1,\dots,10}\left(c_k / \Delta t_{\text{sub}}\right)}{N / T_{\text{win}}}, & \text{if } N > 0,
+    \end{cases}
+\end{equation}
+where $T_{\text{win}} = 1.0\text{ s}$, $\Delta t_{\text{sub}} = 0.1\text{ s}$ (10 sub-windows), $c_k$ is the event count in sub-window $k$, and $N = \sum_{k=1}^{10} c_k$.
+
+\paragraph{2. Frozen-Baseline Deviation Indicators, Model Hyperparameters, and Classification:}
+An \texttt{IsolationForest} decision score is an anomaly score rather than a calibrated probability. To provide transparent SOC diagnostics without misrepresenting model outputs, clean-baseline mean $\mu_i$ and standard deviation $\sigma_i$ are frozen at training time (never updated during active attacks) to emit per-feature Baseline Deviation Indicators:
+\begin{equation}
+    Z_i = \frac{x_i - \mu_i}{\max(\sigma_i, \epsilon)},
+\end{equation}
+where $\epsilon = 10^{-3}$ (\texttt{DEFAULT\_STD\_FLOOR} in \texttt{detector.py}) prevents division by zero on zero-variance features. Table~\ref{tab:baseline_stats} lists the exact frozen clean-baseline parameters exported by \texttt{scripts/train\_ml\_model.py}. For reproducibility, the pipeline fits \texttt{StandardScaler} + \texttt{IsolationForest} (\texttt{n\_estimators=150}, \texttt{contamination=0.05}, \texttt{random\_state=42}) on 300 clean training windows (100 samples across each of three synthetic regimes: quiet probe, steady load, and legitimate busy burst) using decision cutoff \texttt{anomaly\_score\_threshold = -0.05}. Anomalies are routed to \texttt{classifier.py} using \nolinkurl{min_top_ip_share} $= 0.45$, \nolinkurl{DISTRIBUTED_ENTROPY_THRESHOLD} $= 0.70$, and \nolinkurl{DISTRIBUTED_MIN_SOURCES} $= 3$; protocol precedence evaluates \texttt{udp\_pps > http\_rps} before distributed entropy so both single-IP and distributed UDP floods route safely to \texttt{UDP\_FLOOD} (\texttt{POL-003}). \texttt{AnalyzerAgent} enforces \texttt{sustained\_windows = 2} and \texttt{alert\_cooldown\_seconds = 15.0} before emitting an A2A \texttt{threat.alert}.
+
+\input{tables/baseline_stats}
+
+\paragraph{3. Policy Gate, HITL Governance, and 3-Tier Privilege Separation:}
+Table~\ref{tab:policy_matrix} details the policy mapping enforced by \texttt{ResponsePlannerAgent} and \texttt{PolicyApprovalAgent}. Every action is checked by \texttt{PolicyGate} against all 5 categories in \nolinkurl{config/whitelist.yaml} (\nolinkurl{protected_sources}, \nolinkurl{protected_destinations}, \nolinkurl{management_cidrs}, \nolinkurl{legitimate_client_exemptions}, \nolinkurl{protected_service_ports}). Crucially, \nolinkurl{admin_flush_chain} is excluded from MCP agent tools and restricted to the dashboard's \nolinkurl{AISHIELD_ADMIN_TOKEN}-authenticated administrative endpoint.
+
+\input{tables/policy_matrix}
+
+\paragraph{4. Real-Time SOC Dashboard \& 5-Beat Operational Alignment:}
+The visualization plane (\texttt{src/aishield/web/}) streams 1-second snapshots over WebSocket (\texttt{/ws/telemetry}) into a light-first UI (with Dark Mode toggle) built with Chart.js~\cite{chartjs_docs}. It exposes a 3-node closed-loop flow strip, 4 Key Performance Indicator (KPI) cards, dual-line traffic graphs (solid HTTP RPS and dashed UDP PPS), HITL approval cards, live \texttt{AISHIELD\_DDOS} drop counters, collapsible \texttt{AnalyzerAgent} Z-score bars, and native \texttt{<dialog closedby="any">} modals for Operator Sign-In, Admin Flush confirmation, 64-character SHA-256 receipt inspection, and an interactive 5-Beat Demo Guide. The live screenshots in Figures~\ref{fig:soc_beat1}--\ref{fig:soc_beat4} capture the light-first executive UI labels (\textbf{AI Shield Guard}, \textbf{Approve Protection}/\textbf{Dismiss}, \textbf{Test Safety}, \textbf{Clear Rules}, \textbf{Blocked by Safety}), which map directly to the underlying protocol states (\texttt{TASK\_STATE\_REJECTED}, \texttt{AISHIELD\_DDOS}) and were subsequently aligned 1-to-1 with technical runbook terminology (\textbf{5-Beat Demo Guide}, \textbf{Beat 4: Test Whitelist}, \textbf{Admin Flush}, \textbf{Approve}/\textbf{Reject}) in \nolinkurl{src/aishield/web/static/index.html}. All text, controls, and scrollbars meet WCAG 2.1 Level AA contrast guidelines~\cite{w3c_wcag21}.

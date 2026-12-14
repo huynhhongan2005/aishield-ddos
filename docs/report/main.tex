@@ -7,50 +7,53 @@
 % =========================================================================
 % CAN THO UNIVERSITY (CICT) DOUBLE-BORDER COVER PAGE
 % =========================================================================
+\pagenumbering{Alph}
 \begin{titlepage}
+    \thispagestyle{empty}
     \begin{tikzpicture}[remember picture, overlay]
-        \draw[line width=1.5pt] ($(current page.north west)+(1.8cm,-1.8cm)$)
+        \draw[line width=1.4pt, color=accentnavy] ($(current page.north west)+(1.8cm,-1.8cm)$)
             rectangle ($(current page.south east)+(-1.8cm,1.8cm)$);
-        \draw[line width=0.6pt] ($(current page.north west)+(1.95cm,-1.95cm)$)
-            rectangle ($(current page.south east)+(-1.95cm,1.95cm)$);
+        \draw[line width=0.5pt, color=mutedink] ($(current page.north west)+(1.96cm,-1.96cm)$)
+            rectangle ($(current page.south east)+(-1.96cm,1.96cm)$);
     \end{tikzpicture}
 
     \centering
-    \vspace*{-0.2cm}
-    {\fontsize{13pt}{16pt}\selectfont \textbf{MINISTRY OF EDUCATION AND TRAINING}}\\[0.25cm]
-    {\fontsize{14pt}{18pt}\selectfont \textbf{CAN THO UNIVERSITY}}\\[0.2cm]
-    {\fontsize{13pt}{16pt}\selectfont \textbf{COLLEGE OF INFORMATION AND COMMUNICATION TECHNOLOGY}}\\[0.35cm]
-    \rule{0.82\textwidth}{1pt}\\[0.8cm]
+    \vspace*{0.1cm}
+    {\fontsize{12pt}{15pt}\selectfont \textbf{\color{mutedink}MINISTRY OF EDUCATION AND TRAINING}}\\[0.22cm]
+    {\fontsize{14pt}{18pt}\selectfont \textbf{\color{accentnavy}CAN THO UNIVERSITY}}\\[0.18cm]
+    {\fontsize{12.5pt}{16pt}\selectfont \textbf{\color{inkblack}COLLEGE OF INFORMATION AND COMMUNICATION TECHNOLOGY}}\\[0.35cm]
+    {\color{rulegray}\rule{0.84\textwidth}{0.8pt}}\\[0.75cm]
 
     \IfFileExists{figures/logo.png}{%
-        \includegraphics[width=2.8cm]{figures/logo.png}\\[0.9cm]
+        \includegraphics[width=2.7cm]{figures/logo.png}\\[0.8cm]
     }{%
-        \vspace{2.5cm}
+        \vspace{2.4cm}
     }
 
-    {\fontsize{13pt}{16pt}\selectfont \textbf{2026 ESSENTIAL NETWORK SECURITY}}\\[0.2cm]
-    {\fontsize{11pt}{14pt}\selectfont \textbf{GROUP PROJECT REPORT -- TOPIC 2}}\\[0.35cm]
-    \rule{0.82\textwidth}{1pt}\\[1.1cm]
+    {\fontsize{12.5pt}{16pt}\selectfont \textbf{\color{accentnavy}2026 ESSENTIAL NETWORK SECURITY}}\\[0.18cm]
+    {\fontsize{11pt}{14pt}\selectfont \textbf{\color{mutedink}GROUP PROJECT REPORT --- TOPIC 2}}\\[0.35cm]
+    {\color{rulegray}\rule{0.84\textwidth}{0.8pt}}\\[0.95cm]
 
-    {\fontsize{16pt}{22pt}\selectfont \textbf{AI + LEGACY HYBRID SECURITY SYSTEM FOR CLOUD DDoS MITIGATION WITH VISUALIZATION}}\\[0.45cm]
-    {\fontsize{11pt}{15pt}\selectfont \textit{Local Machine Learning, Model Context Protocol (MCP v2), Agent-to-Agent (A2A 1.0) Orchestration, and Linux Kernel iptables-nft Enforcement}}\\[0.6cm]
-    \rule{0.82\textwidth}{1pt}\\[1.8cm]
+    {\fontsize{16pt}{22pt}\selectfont \textbf{\color{inkblack}AI + LEGACY HYBRID SECURITY SYSTEM FOR CLOUD DDoS MITIGATION WITH VISUALIZATION}}\\[0.45cm]
+    {\fontsize{11pt}{15.5pt}\selectfont \color{mutedink}AIShield DDoS: Local Machine Learning, Model Context Protocol (MCP v2), Agent2Agent (A2A 1.0) Orchestration, and Linux Kernel \texttt{iptables-nft} Enforcement}\\[0.55cm]
+    {\color{rulegray}\rule{0.84\textwidth}{0.8pt}}\\[1.5cm]
 
     \begin{minipage}{0.88\textwidth}
+        \renewcommand{\arraystretch}{1.28}
         \begin{tabular}{@{}p{0.58\textwidth}p{0.42\textwidth}@{}}
-            \textbf{Project Authors} & \textbf{Supervisor} \\[0.15cm]
-            {[Author 1 -- Student ID]} & {[Supervisor Name]} \\[0.1cm]
-            {[Author 2 -- Student ID]} & CICT -- Can Tho University \\[0.1cm]
-            {[Author 3 -- Student ID]} & \\
+            \textbf{\color{accentnavy}Group Members} & \textbf{\color{accentnavy}Supervisor} \\
+            Ho Vi Khang --- \texttt{B2306668} & Dr. Noh \\
+            Nguyen Anh Thi --- \texttt{B2306681} & CICT --- Can Tho University \\
+            Huynh Hong An --- \texttt{B2306657} & \\
         \end{tabular}
     \end{minipage}
 
     \vfill
-    {\fontsize{11pt}{14pt}\selectfont \textbf{Can Tho, December 2026}}
+    {\fontsize{11pt}{14pt}\selectfont \textbf{\color{mutedink}Can Tho, December 2026}}
 \end{titlepage}
 
 % =========================================================================
-% FRONT MATTER
+% FRONT MATTER (ROMAN NUMERALS)
 % =========================================================================
 \pagenumbering{roman}
 \input{sections/00_frontmatter}
@@ -62,7 +65,14 @@
 \listoftables
 
 % =========================================================================
-% MAIN CONTENT
+% MAIN CONTENT (ALIGNED WITH COURSE GROUP REPORT FORMAT)
+%   1. Title and Group Information
+%   2. System Resource
+%   3. Purpose of Study
+%   4. Scope of Survey
+%   5. Results of the Exercise (5.1 -- 5.7)
+%   6. Technical Problems and Solutions (6.1 -- 6.2)
+%   7. References
 % =========================================================================
 \newpage
 \pagenumbering{arabic}
@@ -74,9 +84,12 @@
 \input{sections/05_problems_solutions}
 
 % =========================================================================
-% REFERENCES
+% SECTION 7: REFERENCES
 % =========================================================================
 \newpage
+\section{References}
+\renewcommand{\refname}{}
+\vspace{-1.0cm}
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 

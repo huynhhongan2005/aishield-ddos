@@ -1,0 +1,48 @@
+% Figure 1: AIShield DDoS 3-Tier Privilege-Separated System Architecture
+\begin{tikzpicture}[
+    node distance=0.6cm and 0.6cm,
+    box/.style={draw, rounded corners=3pt, align=center, font=\footnotesize, inner sep=6pt, minimum height=1.0cm},
+    tier1/.style={box, fill=tier1bg, draw=borderblue, line width=0.8pt},
+    tier2/.style={box, fill=tier2bg, draw=borderamber, line width=0.8pt},
+    tier3/.style={box, fill=tier3bg, draw=borderred, line width=0.8pt},
+    kernel/.style={box, fill=kernelbg, draw=bordergreen, line width=0.8pt},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!75},
+    darr/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=borderblue},
+    adminarr/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=borderred}
+]
+
+% Tier 1: Unprivileged AI Agents & SOC Dashboard
+\node[tier1, text width=3.5cm] (analyzer) {\textbf{AnalyzerAgent}\\(:9101, A2A 1.0)\\Local Isolation Forest +\\Z-Score Deviations};
+\node[tier1, right=2.0cm of analyzer, text width=3.5cm] (planner) {\textbf{ResponsePlannerAgent}\\(:9102, A2A 1.0)\\Policy Mapping\\(\texttt{POL-001}--\texttt{POL-004})};
+\node[tier1, right=2.35cm of planner, text width=3.7cm] (approval) {\textbf{PolicyApprovalAgent}\\(:9103, A2A 1.0)\\5-Category \texttt{PolicyGate}\\+ HITL Pause/Resume};
+
+\node[tier1, above=0.85cm of planner, text width=7.8cm] (dashboard) {\textbf{Real-Time SOC Dashboard} (FastAPI + WebSocket + Chart.js, \texttt{127.0.0.1:8000})\\Live Telemetry, Client Latency Recovery, HITL Approve/Reject, Admin Flush (\texttt{AISHIELD\_ADMIN\_TOKEN})};
+
+% Tier 2: Unprivileged MCP v2 Server
+\node[tier2, below=0.95cm of approval, text width=6.6cm] (mcp) {\textbf{Tier-2 Unprivileged MCP SDK v2 Server} (\texttt{127.0.0.1:8100/mcp})\\Streamable HTTP + Bearer Auth (\texttt{AISHIELD\_MCP\_AUTH\_TOKEN})\\5 Safe Tools Only: \texttt{block\_ip}, \texttt{unblock\_ip}, \texttt{rate\_limit\_port}, \texttt{remove\_rate\_limit}, \texttt{get\_firewall\_rules}};
+
+% Tier 3: Narrow Privileged Helper
+\node[tier3, below=0.9cm of mcp, text width=6.6cm] (helper) {\textbf{Tier-3 Restricted Firewall Helper} (\texttt{CAP\_NET\_ADMIN} / root)\\Unix Socket \texttt{/run/aishield/fw-helper.sock} (0660) + JSON Allowlist\\Strict IPv4/Port Validation, Atomic TTL Store, \texttt{shell=False}};
+
+% Kernel Enforcement
+\node[kernel, left=2.2cm of helper, text width=5.6cm] (kernel) {\textbf{Linux Kernel Enforcement (\texttt{ns-victim})}\\Dedicated \texttt{iptables-nft} Chain \texttt{AISHIELD\_DDOS}\\Per-Source \texttt{hashlimit}, \texttt{10.200.0.20} Exemption,\\Live \texttt{-L -v -n -x} Drop Counters};
+
+% Arrows
+\draw[arr] (analyzer) -- node[above, font=\scriptsize]{\texttt{threat.alert}} (planner);
+\draw[arr] (planner) -- node[above, font=\scriptsize]{\texttt{response.request}} (approval);
+\draw[arr] (approval) -- node[right, font=\scriptsize]{MCP v2 HTTP} (mcp);
+\draw[arr] (mcp) -- node[right, font=\scriptsize]{Unix Socket RPC} (helper);
+\draw[arr] (helper) -- node[above, font=\scriptsize]{\texttt{iptables-nft}} (kernel);
+
+% Telemetry/Alerts flow FROM AnalyzerAgent TO Dashboard
+\draw[darr] (analyzer.north) |- node[left, pos=0.28, font=\scriptsize]{Telemetry/Alerts} (dashboard.west);
+% HITL Decisions flow FROM Dashboard TO PolicyApprovalAgent
+\draw[darr] ([yshift=-2mm]dashboard.east) -| node[right, pos=0.72, font=\scriptsize]{HITL Decisions} (approval.north);
+% Admin Flush bypasses MCP directly to Tier-3 Helper over Unix Socket
+\coordinate (admin_corner) at ($(mcp.east)+(0.75cm,0)$);
+\draw[adminarr] ([yshift=2.5mm]dashboard.east) -| (admin_corner |- helper.east) -- (helper.east);
+\node[font=\scriptsize, text=borderred, align=left, anchor=west] at ($(admin_corner)+(0.08cm,0.35cm)$) {Admin Flush\\(Unix Socket,\\bypasses MCP)};
+
+\draw[arr, draw=bordergreen] (kernel.north) |- node[left, pos=0.25, font=\scriptsize, align=right]{Split Telemetry\\(\texttt{/internal/telemetry})} (analyzer.south);
+
+\end{tikzpicture}

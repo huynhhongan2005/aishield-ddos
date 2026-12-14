@@ -1,0 +1,21 @@
+% Table: Frozen Clean-Baseline Feature Statistics (Source: models/baseline_stats.json)
+\begin{table}[H]
+\centering
+\caption[Frozen Clean-Baseline Feature Statistics (\texttt{baseline\_stats.json})]{Frozen Clean-Baseline Feature Statistics Used for Z-Score Deviation Indicators ($n = 300$ clean synthetic windows, $\text{seed} = 42$; source: \texttt{models/baseline\_stats.json})}
+\label{tab:baseline_stats}
+\renewcommand{\arraystretch}{1.15}
+\small
+\begin{tabularx}{\textwidth}{>{\ttfamily}p{4.1cm} c c X}
+\toprule
+\rowcolor{tblheadbg}
+\normalfont\textbf{Feature Name} & \textbf{Mean ($\mu_i$)} & \textbf{Std Dev ($\sigma_i$)} & \textbf{Diagnostic Interpretation} \\
+\midrule
+http\_rps & 12.274 & 10.043 & Application-layer HTTP request rate (req/s) \\
+udp\_pps & 0.521 & 0.882 & UDP datagram ingestion rate (pkt/s) \\
+bytes\_per\_sec & 2,907.30 & 2,658.82 & NIC ingress throughput from \texttt{/proc/net/dev} (B/s) \\
+src\_ip\_entropy\_norm & 0.184 & 0.178 & Normalized Shannon entropy of source IPs ($\in [0,1]$) \\
+top\_ip\_share & 0.829 & 0.159 & Dominant source IP packet concentration ($\in [0,1]$) \\
+burst\_ratio & 1.689 & 0.439 & Intra-window peak (100 ms) to 1 s mean rate ratio \\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -1,0 +1,21 @@
+% Table: Held-out ML Benchmark (Measured via scripts/train_ml_model.py -> models/eval_metrics.json)
+\begin{table}[H]
+\centering
+\caption[Held-Out Scenario-Split ML Evaluation Results (300 Synthetic Windows)]{Held-Out Scenario-Split Evaluation Results (Synthetic Testbed: 300 Windows = 60 Clean + 240 Attack, $\text{seed} = 1042$; source: \texttt{models/eval\_metrics.json})}
+\label{tab:ml_benchmark}
+\renewcommand{\arraystretch}{1.18}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+\rowcolor{tblheadbg}
+\textbf{Detector / Baseline} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{FPR} & \textbf{TP / FP / TN / FN} & \textbf{Avg Latency} \\
+\midrule
+\textbf{Isolation Forest (Local ML)} & 1.0000 & 1.0000 & 1.0000 & 0.0000 & 240 / 0 / 60 / 0 & 5.60 ms \\
+Z-Score Baseline & 1.0000 & 1.0000 & 1.0000 & 0.0000 & 240 / 0 / 60 / 0 & --- \\
+Static Threshold Baseline & 1.0000 & 1.0000 & 1.0000 & 0.0000 & 240 / 0 / 60 / 0 & --- \\
+\midrule
+\multicolumn{7}{@{}p{0.98\textwidth}@{}}{\scriptsize \textbf{Per-Scenario Flag Rate (Isolation Forest):} \texttt{normal\_heldout}: 0/60 (0.0\%); \texttt{http\_flood}: 60/60 (100.0\%); \texttt{distributed\_http}: 60/60 (100.0\%); \texttt{udp\_flood}: 60/60 (100.0\%); \texttt{distributed\_udp}: 60/60 (100.0\%). \textbf{Notes:} TP/FP/TN/FN = True/False Positives/Negatives; ``---'' = inference latency not timed in \texttt{evaluate\_models()}; synthetic 300-window held-out split (\texttt{seed=1042}).} \\
+\bottomrule
+\end{tabular}
+\end{table}

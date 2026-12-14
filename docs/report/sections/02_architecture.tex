@@ -1,3 +1,50 @@
-\section{System Architecture and Closed-Loop Workflow}
+\clearpage
+\section{Results of the Exercise}
 
-\textit{[To be expanded with finalized architecture figures, A2A 1.0 AgentCard schemas, MCP v2 Streamable HTTP tool contracts, and 3-tier privilege separation diagram after Phase 6 completion.]}
+\subsection{Project Introduction}
+Legacy perimeter firewalls such as Linux Netfilter \texttt{iptables-nft} provide line-rate, deterministic packet dropping at the kernel level, yet static rule sets alone lack adaptive behavioral intelligence to distinguish sudden flooding patterns from normal traffic shifts~\cite{zargar2013survey}. Conversely, AI-driven anomaly detectors excel at identifying multivariate traffic deviations across request rate, source entropy, and burst ratios, but granting an AI process direct administrative access to execute shell commands as \texttt{root} violates classical least-privilege separation~\cite{provos2003preventing} and introduces severe privilege-escalation, alert-injection, and self-DoS risks.
+
+\textbf{AIShield DDoS} bridges these two worlds through an AI + Legacy Hybrid defense architecture. Local Machine Learning agents analyze split network/application telemetry and coordinate mitigation proposals using standardized \textbf{A2A 1.0} messaging, while firewall mutations pass through a deterministic 5-category \texttt{PolicyGate}, an unprivileged \textbf{MCP SDK v2} tool server, and a minimal privileged helper daemon confined strictly to a dedicated \texttt{AISHIELD\_DDOS} chain inside an isolated victim network namespace.
+
+\subsection{Main Subject}
+Figure~\ref{fig:system_architecture} illustrates the 3-tier privilege-separated architecture, Table~\ref{tab:privilege_tiers} formalizes the exact privilege boundaries across tiers, Figure~\ref{fig:lab_topology} shows the isolated Windows Subsystem for Linux 2 (WSL2) network namespace lab, and Figure~\ref{fig:closed_loop_flow} summarizes the 6-step closed-loop mitigation workflow.
+
+\begin{figure}[H]
+    \centering
+    \resizebox{\textwidth}{!}{\input{diagrams/architecture_3tier}}
+    \caption{System Architecture and 3-Tier Privilege Separation of AIShield DDoS}
+    \label{fig:system_architecture}
+\end{figure}
+
+\input{tables/privilege_tiers}
+
+\begin{figure}[H]
+    \centering
+    \resizebox{0.96\textwidth}{!}{\input{diagrams/lab_topology}}
+    \caption{Isolated WSL2 Linux Network Namespace Lab Topology (\texttt{br-cloud}, \texttt{10.200.0.0/24})}
+    \label{fig:lab_topology}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \resizebox{\textwidth}{!}{\input{diagrams/closed_loop_flow}}
+    \caption{Six-Step Closed-Loop Detection, Approval, and Kernel Enforcement Workflow}
+    \label{fig:closed_loop_flow}
+\end{figure}
+
+\paragraph{Threat Model \& Trust Boundaries:}
+AIShield DDoS separates kernel enforcement from AI decision logic along two distinct boundaries:
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+    \item \textbf{OS-Enforced Privilege Boundary (Control Plane vs.\ Tier-3 Helper):} The unprivileged control plane (\texttt{aishield.runtime}, running under \texttt{UNPRIV\_USER:UNPRIV\_GID}, \texttt{UID != 0}) holds zero kernel or \texttt{CAP\_NET\_ADMIN} privileges. All firewall mutations traverse the group-restricted Unix domain socket \nolinkurl{/run/aishield/fw-helper.sock} (mode \texttt{0660}) to the narrow \texttt{root}/\texttt{CAP\_NET\_ADMIN} Tier-3 \texttt{helper\_daemon}, which enforces a strict JSON allowlist, validates IPv4/port/rate formats, and invokes \nolinkurl{/usr/sbin/iptables-nft} with \texttt{shell=False}.
+    \item \textbf{Logical Lab Boundary vs.\ Production Hardening:} In the single-host WSL2 lab (\nolinkurl{scripts/start_live_lab.sh}), Tier-1 A2A agents/Dashboard and the Tier-2 MCP v2 HTTP server share one unprivileged Python process and GID for operational simplicity. Production deployment therefore requires OS-level UID/GID separation between Tier 1 and Tier 2, a dedicated admin-only socket for \texttt{admin\_flush\_chain}, environment-file secret loading instead of CLI \texttt{env} arguments, mTLS/JWT authentication for multi-host A2A links, and management-interface isolation for \texttt{/internal/*} telemetry endpoints. Local \texttt{joblib} model artifacts are treated as trusted, developer-generated lab files.
+\end{itemize}
+
+\paragraph{Closed-Loop Operational Workflow:}
+\begin{enumerate}[label=\textbf{Step \arabic* ---}, leftmargin=4.6em, itemsep=3pt]
+    \item \textbf{Split Telemetry Collection:} The protected target service inside \texttt{ns-victim} (\texttt{10.200.0.10}) continuously aggregates 1-second sliding-window network metrics (NIC bytes/packets from \texttt{/proc/net/dev}, source IP distribution, \texttt{top\_sources}) and application metrics (HTTP RPS, UDP PPS, status counts, average latency), alongside health probes submitted by \texttt{ns-client} (\texttt{10.200.0.20}). Internal endpoints (\texttt{/internal/*}) are excluded from user traffic counters to prevent telemetry self-pollution.
+    \item \textbf{Local ML Anomaly Detection \& Classification:} \texttt{AnalyzerAgent} (\texttt{:9101}) polls \texttt{/internal/telemetry}, extracts a 6-dimensional feature vector, and scores it locally using a trained \texttt{StandardScaler} + \texttt{IsolationForest} pipeline. Frozen clean-baseline Z-scores provide explainable Baseline Deviation Indicators, and a dedicated classification layer labels anomalies as \texttt{HTTP\_FLOOD}, \texttt{UDP\_FLOOD}, or \texttt{DISTRIBUTED\_FLOOD}. Sustained-window confirmation (\texttt{sustained\_windows=2}) and cooldown guardrails suppress transient noise.
+    \item \textbf{Threat Notification (A2A 1.0):} Instead of mutating the firewall directly, \texttt{AnalyzerAgent} dispatches a structured \texttt{ThreatAlertPayload} via A2A 1.0 JSON-RPC 2.0 (\texttt{message/send}, header \texttt{A2A-Version: 1.0}) to \texttt{ResponsePlannerAgent} (\texttt{:9102}).
+    \item \textbf{Response Planning:} \texttt{ResponsePlannerAgent} maps the alert to a concrete mitigation proposal using \texttt{config/policies.yaml}: concentrated single-IP HTTP floods map to \texttt{block\_ip} (\texttt{POL-001}, Time-to-Live [TTL] 300 s), whereas distributed multi-IP or unverified UDP floods map to per-source \texttt{rate\_limit\_port} (\texttt{POL-002}/\texttt{POL-003}) to avoid collateral blocking or UDP source-spoofing abuse; sustained single-source UDP floods ($\ge 4$ windows, $\ge 80\%$ share) map to HITL-gated \texttt{block\_ip} (\texttt{POL-004}). It forwards a \texttt{MitigationProposalPayload} to \texttt{PolicyApprovalAgent} (\texttt{:9103}).
+    \item \textbf{Policy Enforcement \& HITL Governance:} \texttt{PolicyApprovalAgent} evaluates every proposal through \texttt{PolicyGate} against all 5 whitelist categories (\texttt{config/whitelist.yaml}) and UDP anti-spoofing rules. Protected IPs (\texttt{10.200.0.1}, \texttt{10.200.0.10}, \texttt{10.200.0.20}, management Classless Inter-Domain Routing [CIDR] ranges) or unsafe global port limits are immediately rejected (\texttt{TASK\_STATE\_REJECTED}). High-impact \texttt{rate\_limit\_port} and UDP actions pause in \texttt{TASK\_STATE\_INPUT\_REQUIRED} until an operator clicks \textbf{Approve Protection} or \textbf{Dismiss} on the SOC Dashboard (labeled \textbf{Approve}/\textbf{Reject} in the updated technical UI).
+    \item \textbf{MCP v2 Execution, Kernel Enforcement \& Audit Trail:} Once approved, \texttt{PolicyApprovalAgent} invokes the unprivileged Tier-2 MCP SDK v2 server (\texttt{127.0.0.1:8100/mcp}) using Bearer authentication. The MCP server forwards a strictly validated JSON allowlist RPC over Unix socket \texttt{/run/aishield/fw-helper.sock} to the Tier-3 helper, which executes \texttt{/usr/sbin/iptables-nft} (\texttt{shell=False}) inside \texttt{ns-victim}, returns a 64-character SHA-256 execution receipt, and streams live kernel drop counters back to the SOC Dashboard.
+\end{enumerate}

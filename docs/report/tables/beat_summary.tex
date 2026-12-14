@@ -1,0 +1,26 @@
+% Table: Summary of Live 5-Beat WSL2 Closed-Loop Verification
+\begin{table}[H]
+\centering
+\caption{Summary of Live WSL2 5-Beat Closed-Loop Verification Results}
+\label{tab:beat_summary}
+\renewcommand{\arraystretch}{1.18}
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.2cm} >{\raggedright\arraybackslash}p{2.8cm} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{3.8cm} >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{tblheadbg}
+\textbf{Beat} & \textbf{Scenario \& Trigger} & \textbf{ML / A2A Outcome} & \textbf{Kernel Enforcement} & \textbf{Legit Client \& Result} \\
+\midrule
+Beat 1 & Clean baseline (\texttt{ns-client} probe only) & \texttt{NORMAL}, 0 active rules & \texttt{AISHIELD\_DDOS} empty & \texttt{10.200.0.20}: HTTP 200 OK, \texttt{4.0 req/s}, \texttt{1.7 ms} steady \\
+\midrule
+Beat 2 & Single-IP HTTP flood (\texttt{10.200.0.50}) & \texttt{HTTP\_FLOOD} $\to$ \texttt{POL-001} \texttt{COMPLETED} & \texttt{block\_ip} \nolinkurl{block_tcp_10_200_0_50} (\texttt{470 pkts} CLI $\to$ \texttt{510 pkts} UI) & Attacker \texttt{0/40} post-block; \texttt{10.200.0.20} steady at \texttt{3.5 ms} \\
+\midrule
+Beat 3 & Distributed HTTP flood (\texttt{10.200.0.50}\textendash\texttt{54}) & \nolinkurl{DISTRIBUTED_FLOOD} $\to$ \texttt{POL-002} HITL \textbf{Approve} & \nolinkurl{exempt_10_200_0_20} (\texttt{725 ACCEPT}); \nolinkurl{rl_tcp_8080} (\texttt{579 DROP}) & Excess flood throttled (\texttt{69.3 KB}); \texttt{10.200.0.20} stays \texttt{3.7 ms} \\
+\midrule
+Beat 4 & Spoofed alert targeting \texttt{10.200.0.1} & \nolinkurl{TASK_STATE_REJECTED} (\nolinkurl{protected_sources}) & Zero mutation to \texttt{AISHIELD\_DDOS} & Anti-self-DoS gate verified; audit logged \\
+\midrule
+Beat 5 & Audit inspection \& \nolinkurl{teardown_lab.sh} & 64-char SHA-256 verified (\texttt{d732bd44c143...}) & \texttt{br-cloud} \& all netns removed (\texttt{NETNS\_COUNT=0}) & Zero host firewall side effects; clean teardown \\
+\midrule
+\multicolumn{5}{@{}p{0.98\textwidth}@{}}{\scriptsize \textbf{Scope \& Unit Note:} Live WSL2 packet injection verified single-IP and distributed HTTP floods (\texttt{POL-001}/\texttt{POL-002}) using decimal SI kilobytes ($1\text{ KB} = 1{,}000\text{ B}$, matching dashboard formatting); UDP policies (\texttt{POL-003}/\texttt{POL-004}) were verified via synthetic ML benchmarks and automated unit tests.} \\
+\bottomrule
+\end{tabularx}
+\end{table}

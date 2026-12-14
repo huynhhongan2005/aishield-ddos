@@ -1,53 +1,163 @@
-% Shared LaTeX Preamble for AIShield DDoS Academic Report
+% Shared LaTeX Preamble for AIShield DDoS Academic Group Project Report
+% Clean, straight sans-serif typography (Carlito) with restrained neutral palette
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
+\usepackage[sfdefault,lf]{carlito}
+\usepackage{microtype}
+\DisableLigatures[-]{encoding = *, family = tt*}
+\usepackage{setspace}
+\setstretch{1.15}
+
 \usepackage{geometry}
-\geometry{a4paper, margin=1in}
+\geometry{a4paper, top=2.4cm, bottom=2.4cm, left=2.4cm, right=2.4cm, headheight=17pt}
+
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.8em}
 
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{tabularx}
-\usepackage{xcolor}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[table]{xcolor}
 \usepackage{listings}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{caption}
 \usepackage{tikz}
-\usetikzlibrary{calc}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
 \usepackage{url}
-\def\UrlBreaks{\do\/\do-\do\_}
+\def\UrlBreaks{\do\/\do-\do\_\do\.\do\=\do\,\do\:\do\(}
 \usepackage{hyperref}
 
+% Restrained, publication-grade neutral color palette (no flashy/neon accents)
+\definecolor{inkblack}{RGB}{29,29,31}
+\definecolor{mutedink}{RGB}{75,85,99}
+\definecolor{accentnavy}{RGB}{30,58,95}
+\definecolor{rulegray}{RGB}{209,213,219}
+\definecolor{tblheadbg}{RGB}{244,246,248}
+\definecolor{codebg}{RGB}{248,249,250}
+\definecolor{codecomment}{RGB}{45,106,79}
+\definecolor{codekeyword}{RGB}{30,58,95}
+\definecolor{codestring}{RGB}{71,85,105}
+\definecolor{codegray}{RGB}{107,114,128}
+
+% Subtle muted fills and borders for vector architecture diagrams
+\definecolor{tier1bg}{RGB}{240,245,250}
+\definecolor{tier2bg}{RGB}{251,247,240}
+\definecolor{tier3bg}{RGB}{251,243,243}
+\definecolor{kernelbg}{RGB}{240,249,244}
+\definecolor{borderblue}{RGB}{51,92,140}
+\definecolor{borderamber}{RGB}{168,107,38}
+\definecolor{borderred}{RGB}{166,58,58}
+\definecolor{bordergreen}{RGB}{46,125,82}
+
+\AtBeginDocument{\color{inkblack}}
+
 \hypersetup{
+    pdftitle={AIShield DDoS: AI + Legacy Hybrid Security System for Cloud DDoS Mitigation with Visualization},
+    pdfauthor={Ho Vi Khang, Nguyen Anh Thi, Huynh Hong An},
     colorlinks=true,
-    linkcolor=blue!70!black,
-    filecolor=magenta,
-    urlcolor=blue!80!black,
-    citecolor=blue!70!black,
+    linkcolor=accentnavy,
+    filecolor=accentnavy,
+    urlcolor=accentnavy,
+    citecolor=accentnavy,
     breaklinks=true
 }
 
-\definecolor{codegreen}{rgb}{0,0.55,0}
-\definecolor{codegray}{rgb}{0.45,0.45,0.45}
-\definecolor{codepurple}{rgb}{0.55,0,0.75}
-\definecolor{backcolour}{rgb}{0.96,0.97,0.98}
+% Clean section typography with subtle hairline rule
+\titleformat{\section}
+    {\Large\bfseries\color{accentnavy}}
+    {\thesection.}{0.6em}{}
+    [\vspace{2pt}{\color{rulegray}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{18pt}{8pt}
 
+\titleformat{\subsection}
+    {\large\bfseries\color{inkblack}}
+    {\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{14pt}{5pt}
+
+\titleformat{\paragraph}[runin]
+    {\normalsize\bfseries\color{inkblack}}
+    {}{0pt}{}
+\titlespacing*{\paragraph}{0pt}{8pt}{0.5em}
+
+% Clean running header and page footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedink}AIShield DDoS --- Group Project Report}
+\fancyhead[R]{\footnotesize\color{mutedink}\nouppercase{\leftmark}}
+\fancyfoot[C]{\footnotesize\color{mutedink}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+
+% Crisp figure and table captions
+\captionsetup{
+    font=small,
+    labelfont={bf,color=inkblack},
+    textfont={color=mutedink},
+    justification=raggedright,
+    singlelinecheck=true,
+    skip=6pt
+}
+
+% Clean, low-noise code listing style
 \lstdefinestyle{codestyle}{
-    backgroundcolor=\color{backcolour},
-    commentstyle=\color{codegreen},
-    keywordstyle=\color{blue!80!black}\bfseries,
+    backgroundcolor=\color{codebg},
+    commentstyle=\color{codecomment},
+    keywordstyle=\color{codekeyword}\bfseries,
     numberstyle=\tiny\color{codegray},
-    stringstyle=\color{codepurple},
-    basicstyle=\ttfamily\footnotesize,
+    stringstyle=\color{codestring},
+    basicstyle=\ttfamily\footnotesize\color{inkblack},
     breakatwhitespace=false,
     breaklines=true,
     captionpos=b,
     keepspaces=true,
     numbers=left,
-    numbersep=5pt,
+    numbersep=8pt,
+    xleftmargin=12pt,
+    framexleftmargin=8pt,
+    aboveskip=10pt,
+    belowskip=8pt,
     showspaces=false,
     showstringspaces=false,
     showtabs=false,
     tabsize=4,
     frame=single,
-    rulecolor=\color{codegray!40}
+    rulecolor=\color{rulegray}
 }
 \lstset{style=codestyle}
+
+% Helper macro for graceful screenshot inclusion with clean subtle frame
+\newcommand{\includeScreenshotOrPlaceholder}[5]{%
+    % #1: filename inside figures/ (e.g. soc_beat1_baseline.png)
+    % #2: width (e.g. 0.94\textwidth)
+    % #3: short caption for List of Figures
+    % #4: full caption
+    % #5: label
+    \begin{figure}[H]
+        \centering
+        \IfFileExists{figures/#1}{%
+            \setlength{\fboxsep}{2pt}%
+            \setlength{\fboxrule}{0.5pt}%
+            \fcolorbox{rulegray}{white}{\includegraphics[width=#2]{figures/#1}}%
+        }{%
+            \fcolorbox{rulegray}{codebg}{%
+                \begin{minipage}[c][4.0cm][c]{0.88\textwidth}
+                    \centering
+                    \color{codegray}
+                    \textbf{[Screenshot Placeholder: \texttt{\detokenize{docs/report/figures/#1}}]}\\[0.25cm]
+                    \small Capture this view during live WSL2 demo and save as \texttt{\detokenize{docs/report/figures/#1}},\\
+                    then re-run \texttt{make report} to embed automatically.
+                \end{minipage}%
+            }%
+        }
+        \caption[#3]{#4}
+        \label{#5}
+    \end{figure}
+}

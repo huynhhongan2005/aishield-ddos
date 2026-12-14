@@ -1,0 +1,22 @@
+% Table: Policy Matrix and 5-Category Whitelist Enforcement
+\begin{table}[H]
+\centering
+\caption{Mitigation Policy Matrix (\texttt{config/policies.yaml}) and Safety Guardrails}
+\label{tab:policy_matrix}
+\renewcommand{\arraystretch}{1.18}
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\ttfamily}p{1.45cm} >{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{3.1cm} >{\raggedright\arraybackslash}p{1.85cm} >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{tblheadbg}
+\normalfont\textbf{Policy} & \textbf{Attack Class} & \textbf{Selected Action} & \textbf{Approval} & \textbf{Safety Guardrails} \\
+\midrule
+POL-001 & Single-IP \texttt{HTTP\_FLOOD} ($s_{\max} \ge 0.45$) & \texttt{block\_ip} (\texttt{tcp}, TTL 300 s) & Autonomous & Requires concentrated source share ($\ge 0.45$), sustained confirmation, and 5-category whitelist clearance. \\
+\midrule
+POL-002 & \nolinkurl{DISTRIBUTED_FLOOD} & \nolinkurl{rate_limit_port} (\texttt{tcp/8080}, \texttt{25/sec}, burst 40) & HITL Required & Rejects non-\texttt{srcip} throttling on protected port 8080; auto-injects \texttt{10.200.0.20} \texttt{ACCEPT} exemption. \\
+\midrule
+POL-003 & \texttt{UDP\_FLOOD} (Default / Unverified Source) & \nolinkurl{rate_limit_port} (\texttt{udp/9090}, \texttt{30/sec}, burst 50) & HITL Required & Per-source (\texttt{srcip}) UDP throttling protects port 9090 without blindly blocking spoofable source IPs. \\
+\midrule
+POL-004 & Sustained Single-Source \texttt{UDP\_FLOOD} ($s_{\max} \ge 0.80$, $\ge 4$ windows) & \texttt{block\_ip} (\texttt{udp}, TTL 180 s) & HITL Required & Requires $\ge 4$ sustained windows and $\ge 80\%$ share; \texttt{PolicyGate} denies UDP \texttt{block\_ip} below 2 windows (\texttt{min\_sustained\_windows=2}, \texttt{udp\_auto\_block\_enabled=false}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
