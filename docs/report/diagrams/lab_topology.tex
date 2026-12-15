@@ -1,36 +1,36 @@
-% Figure 2: Isolated WSL2 Linux Network Namespace Lab Topology
+% Figure 2: Soft-Tint Isolated Linux Network Namespace Lab Topology
 \begin{tikzpicture}[
     node distance=0.8cm and 0.55cm,
-    nsbox/.style={draw, rounded corners=4pt, align=center, font=\footnotesize, inner sep=7pt, minimum width=4.8cm, minimum height=1.65cm},
-    bridge/.style={draw=borderblue, fill=tier1bg, rounded corners=4pt, align=center, font=\footnotesize\bfseries, inner sep=7pt, minimum width=15.5cm, line width=1pt},
-    arr/.style={<->, thick, draw=black!75}
+    nsbox/.style={draw, rounded corners=3pt, align=center, font=\footnotesize, inner sep=6pt, minimum width=4.8cm, minimum height=1.55cm, line width=0.75pt},
+    bridge/.style={draw=diagblueb, fill=diagblue, rounded corners=3pt, align=center, font=\footnotesize\bfseries, inner sep=6pt, minimum width=15.5cm, line width=0.85pt},
+    arr/.style={<->, thick, draw=black!80}
 ]
 
 \node[bridge] (br) {Isolated Linux Bridge \texttt{br-cloud} (\texttt{10.200.0.1/24}) --- \texttt{net.ipv4.conf.br-cloud.forwarding=0}, No External Default Route};
 
-\node[nsbox, fill=tier1bg, draw=borderblue, below=1.0cm of br] (client) {%
+\node[nsbox, fill=diagblue, draw=diagblueb, below=0.95cm of br] (client) {%
     \textbf{\texttt{ns-client}}\\[2pt]
     \texttt{veth-client}: \texttt{10.200.0.20/24}\\
     Legitimate Probe (\texttt{run\_legit\_client.py})\\
     Exempted in \texttt{whitelist.yaml}
 };
 
-\node[nsbox, fill=kernelbg, draw=bordergreen, left=0.55cm of client] (victim) {%
+\node[nsbox, fill=diaggreen, draw=diaggreenb, left=0.55cm of client] (victim) {%
     \textbf{\texttt{ns-victim}}\\[2pt]
     \texttt{veth-victim}: \texttt{10.200.0.10/24}\\
     HTTP \texttt{:8080}, UDP \texttt{:9090}\\
     Chain: \texttt{AISHIELD\_DDOS}
 };
 
-\node[nsbox, fill=tier3bg, draw=borderred, right=0.55cm of client] (attacker) {%
+\node[nsbox, fill=diagrose, draw=diagroseb, right=0.55cm of client] (attacker) {%
     \textbf{\texttt{ns-attacker}}\\[2pt]
     \texttt{veth-atk}: \texttt{10.200.0.50}\textendash\texttt{54/24}\\
     Single-IP \& Distributed Floods\\
     (\texttt{launch\_attack.py})
 };
 
-\draw[arr] (victim.north) -- node[right, font=\scriptsize]{\texttt{veth-victim-h}} (victim.north |- br.south);
-\draw[arr] (client.north) -- node[right, font=\scriptsize]{\texttt{veth-client-h}} (client.north |- br.south);
-\draw[arr] (attacker.north) -- node[right, font=\scriptsize]{\texttt{veth-atk-h}} (attacker.north |- br.south);
+\draw[arr] (victim.north) -- node[right=2pt, font=\scriptsize]{\texttt{veth-victim-h}} (victim.north |- br.south);
+\draw[arr] (client.north) -- node[right=2pt, font=\scriptsize]{\texttt{veth-client-h}} (client.north |- br.south);
+\draw[arr] (attacker.north) -- node[right=2pt, font=\scriptsize]{\texttt{veth-atk-h}} (attacker.north |- br.south);
 
 \end{tikzpicture}

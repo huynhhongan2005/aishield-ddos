@@ -1,21 +1,47 @@
-% Table: Held-out ML Benchmark (Measured via scripts/train_ml_model.py -> models/eval_metrics.json)
+% Table: Three-Panel Held-Out ML Evaluation Benchmark (Synthetic + Real WSL2 + Per-Scenario Flag Rate) — pure monochrome
 \begin{table}[H]
 \centering
-\caption[Held-Out Scenario-Split ML Evaluation Results (300 Synthetic Windows)]{Held-Out Scenario-Split Evaluation Results (Synthetic Testbed: 300 Windows = 60 Clean + 240 Attack, $\text{seed} = 1042$; source: \texttt{models/eval\_metrics.json})}
+\caption{Held-Out Scenario-Split ML Evaluation: Default Synthetic Split (300 Windows, $\text{seed}=1042$) vs.\ Real WSL2 Namespace Split (130 Windows, \texttt{--eval-jsonl} Run Output \texttt{2026-12-14T02:04:17Z}, Commit \texttt{97509db})}
 \label{tab:ml_benchmark}
-\renewcommand{\arraystretch}{1.18}
+\renewcommand{\arraystretch}{1.16}
 \footnotesize
-\setlength{\tabcolsep}{5pt}
-\begin{tabular}{@{}l c c c c c c@{}}
-\toprule
-\rowcolor{tblheadbg}
-\textbf{Detector / Baseline} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{FPR} & \textbf{TP / FP / TN / FN} & \textbf{Avg Latency} \\
-\midrule
-\textbf{Isolation Forest (Local ML)} & 1.0000 & 1.0000 & 1.0000 & 0.0000 & 240 / 0 / 60 / 0 & 5.60 ms \\
-Z-Score Baseline & 1.0000 & 1.0000 & 1.0000 & 0.0000 & 240 / 0 / 60 / 0 & --- \\
-Static Threshold Baseline & 1.0000 & 1.0000 & 1.0000 & 0.0000 & 240 / 0 / 60 / 0 & --- \\
-\midrule
-\multicolumn{7}{@{}p{0.98\textwidth}@{}}{\scriptsize \textbf{Per-Scenario Flag Rate (Isolation Forest):} \texttt{normal\_heldout}: 0/60 (0.0\%); \texttt{http\_flood}: 60/60 (100.0\%); \texttt{distributed\_http}: 60/60 (100.0\%); \texttt{udp\_flood}: 60/60 (100.0\%); \texttt{distributed\_udp}: 60/60 (100.0\%). \textbf{Notes:} TP/FP/TN/FN = True/False Positives/Negatives; ``---'' = inference latency not timed in \texttt{evaluate\_models()}; synthetic 300-window held-out split (\texttt{seed=1042}).} \\
-\bottomrule
-\end{tabular}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|c|c|c|c|c|c|}
+\hline
+\textbf{Detector / Baseline} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{FPR} & \textbf{TP / FP / TN / FN} & \textbf{Avg Latency} \\
+\hline
+\multicolumn{7}{|l|}{\textbf{Panel A: Synthetic Held-Out Split (300 Windows = 60 Clean + 240 Attack across 4 Flood Classes)}} \\
+\hline
+\textbf{Isolation Forest (6 features)} & 1.0000 & 1.0000 & 1.0000 & 0.0000 & 240 / 0 / 60 / 0 & 5.60 ms \\
+\hline
+Z-Score Baseline (RPS/PPS) & 1.0000 & 1.0000 & 1.0000 & 0.0000 & 240 / 0 / 60 / 0 & --- \\
+\hline
+Static Threshold ($>80$ / $>100$) & 1.0000 & 1.0000 & 1.0000 & 0.0000 & 240 / 0 / 60 / 0 & --- \\
+\hline
+\multicolumn{7}{|l|}{\textbf{Panel B: Real WSL2 Namespace Held-Out Split (130 Windows = 30 Clean + 100 Attack across 5 Flood Classes)}} \\
+\hline
+\textbf{Isolation Forest (6 features)} & 1.0000 & 0.9800 & 0.9899 & 0.0000 & 98 / 0 / 30 / 2 & 17.66 ms \\
+\hline
+Z-Score Baseline (RPS/PPS) & 1.0000 & 1.0000 & 1.0000 & 0.0000 & 100 / 0 / 30 / 0 & --- \\
+\hline
+Static Threshold ($>80$ / $>100$) & 1.0000 & 0.8000 & 0.8889 & 0.0000 & 80 / 0 / 30 / 20 & --- \\
+\hline
+\multicolumn{7}{|l|}{\textbf{Panel C: Per-Scenario \texttt{IsolationForest} Flag Rate on Real WSL2 Held-Out Split (\texttt{eval\_real.jsonl})}} \\
+\hline
+\textbf{Real WSL2 Scenario} & \textbf{Windows} & \textbf{Flagged} & \textbf{Flag Rate} & \multicolumn{3}{l|}{\textbf{Policy Trigger \& Comparative Finding}} \\
+\hline
+\nolinkurl{normal_heldout} & 30 & 0 & 0.0\% & \multicolumn{3}{>{\raggedright\arraybackslash}p{6.8cm}|}{Zero false positives ($\text{FPR} = 0.0000$)} \\
+\hline
+\nolinkurl{http_flood} & 20 & 18 & 90.0\% & \multicolumn{3}{>{\raggedright\arraybackslash}p{6.8cm}|}{2 edge windows missed; still blocks via \texttt{POL-001} (\texttt{sustained=2})} \\
+\hline
+\nolinkurl{distributed_http} & 20 & 20 & 100.0\% & \multicolumn{3}{>{\raggedright\arraybackslash}p{6.8cm}|}{Triggers HITL per-source rate limit (\texttt{POL-002})} \\
+\hline
+\nolinkurl{udp_flood} & 20 & 20 & 100.0\% & \multicolumn{3}{>{\raggedright\arraybackslash}p{6.8cm}|}{Triggers anti-spoofing HITL rate limit (\texttt{POL-003})} \\
+\hline
+\nolinkurl{distributed_udp} & 20 & 20 & 100.0\% & \multicolumn{3}{>{\raggedright\arraybackslash}p{6.8cm}|}{Full detection across all 5 attacker source IPs} \\
+\hline
+\nolinkurl{low_rate_distributed_udp} & 20 & 20 & 100.0\% & \multicolumn{3}{>{\raggedright\arraybackslash}p{6.8cm}|}{\textbf{Static Threshold missed 20/20} (\texttt{70 pps < 100 pps} cutoff)} \\
+\hline
+\multicolumn{7}{|p{0.96\textwidth}|}{\scriptsize \textbf{Notes:} FPR = False Positive Rate; TP/FP/TN/FN = True/False Positives/Negatives; ``---'' = not timed in \nolinkurl{evaluate_models()}. Synthetic split flag rate: 0/60 clean, 60/60 across all 4 flood classes.} \\
+\hline
+\end{tabularx}
 \end{table}

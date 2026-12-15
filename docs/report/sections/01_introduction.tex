@@ -1,44 +1,18 @@
-\section{Title and Group Information}
-
-\noindent\textbf{Project Title:} AI + Legacy Hybrid Security System for Cloud DDoS Mitigation with Visualization (\textbf{AIShield DDoS}). Table~\ref{tab:group_info} summarizes the course submission metadata, group members, and primary implementation tracks.
-
-\begin{table}[H]
-\centering
-\caption{Group Project Submission Metadata}
-\label{tab:group_info}
-\renewcommand{\arraystretch}{1.22}
-\small
-\begin{tabularx}{\textwidth}{>{\bfseries}p{2.0cm} p{2.9cm} p{5.5cm} >{\raggedright\arraybackslash}X}
-\toprule
-\rowcolor{tblheadbg}
-\multicolumn{4}{l}{\textbf{Course:} 2026 Essential Network Security (CICT --- Can Tho University) \hfill \textbf{Supervisor:} Dr. Noh \hfill \textbf{Date:} Dec 16, 2026} \\
-\midrule
-\rowcolor{tblheadbg}
-\textbf{Student ID} & \textbf{Full Name} & \textbf{Email Address} & \textbf{Primary Track} \\
-\midrule
-\texttt{B2306668} & Ho Vi Khang & \footnotesize\texttt{khangb2306668@student.ctu.edu.vn} & Track B (Telemetry \& Local ML) \\
-\texttt{B2306681} & Nguyen Anh Thi & \footnotesize\texttt{thib2306681@student.ctu.edu.vn} & Track C (A2A 1.0 \& Web SOC UI) \\
-\texttt{B2306657} & Huynh Hong An & \footnotesize\texttt{huynhhongan2005@gmail.com} & Track A (Lab, Kernel \& MCP v2) \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\section{Title}
+\textbf{AI + Legacy Hybrid Security System for Cloud DDoS Mitigation with Visualization (AIShield DDoS)}
 
 \section{System Resource}
-Table~\ref{tab:system_resource} details the host hardware, operating system, isolated network namespace addressing, attack scenarios, software libraries, and detection/filtering algorithms deployed in our experimental testbed.
-
 \input{tables/system_resource}
 
-\clearpage
 \section{Purpose of Study}
-This study designs, implements, and empirically verifies a hybrid cloud Distributed Denial-of-Service (DDoS) defense platform~\cite{zargar2013survey} that bridges local Machine Learning (ML) anomaly detection with deterministic Linux kernel \texttt{iptables-nft} packet filtering through Model Context Protocol (MCP v2) and Agent2Agent (A2A 1.0) orchestration. Grounded in classical privilege separation principles~\cite{provos2003preventing}, a 5-category anti-self-DoS policy gate, and Human-in-the-Loop (HITL) governance, the system autonomously mitigates volumetric floods while preserving uninterrupted service for legitimate users and providing real-time Security Operations Center (SOC) visibility.
+This project integrates a Linux \texttt{iptables-nft} firewall with local ML traffic analysis agents via MCP v2 and A2A 1.0 orchestration to mitigate cloud DDoS flooding attacks~\cite{zargar2013survey}. Guided by least-privilege separation~\cite{provos2003preventing} and HITL safety checks, AIShield DDoS drops floods in-kernel while keeping legitimate users online with real-time SOC visualization.
 
 \section{Scope of Survey}
-The engineering design, implementation, and empirical verification of AIShield DDoS cover six core technical domains:
-\begin{itemize}[leftmargin=1.4em, itemsep=3pt]
-    \item \textbf{Isolated Linux Network Lab:} Provisioning Linux network namespaces (\texttt{ns-victim}, \texttt{ns-client}, \texttt{ns-attacker}) interconnected via an isolated bridge \texttt{br-cloud} (\texttt{10.200.0.0/24}, per-bridge IPv4 forwarding disabled via \texttt{net.ipv4.conf.br-cloud.forwarding=0}, zero host route leakage) with reproducible single-IP and distributed HTTP/UDP flood generators~\cite{linux_netns}.
-    \item \textbf{Split Network \& Application Telemetry:} Collecting 1-second sliding-window metrics combining kernel Network Interface Card (NIC) byte/packet rates (\texttt{/proc/net/dev}), per-source IP distributions (\texttt{top\_sources}), HTTP/UDP application rates, and continuous legitimate client health probes (\texttt{10.200.0.20}).
-    \item \textbf{Three-Stage Local ML Pipeline:} Extracting 6 traffic features, scoring anomalies locally on CPU with \texttt{StandardScaler} + \texttt{IsolationForest}~\cite{liu2008isolation,pedregosa2011scikit}, computing frozen-baseline Z-score deviation indicators, and classifying attack types (\texttt{HTTP\_FLOOD}, \texttt{UDP\_FLOOD}, \texttt{DISTRIBUTED\_FLOOD}) via a dedicated rule layer.
-    \item \textbf{Protocol-Compliant A2A 1.0 Multi-Agent Plane:} Deploying three agents---\texttt{AnalyzerAgent} (\texttt{:9101}), \texttt{ResponsePlannerAgent} (\texttt{:9102}), and \texttt{PolicyApprovalAgent} (\texttt{:9103})---exposing \texttt{AgentCard} discovery and stateful JSON-RPC 2.0 task lifecycles~\cite{a2a_spec,jsonrpc2}.
-    \item \textbf{Privilege-Separated Firewall Enforcement (MCP v2 + Tier-3 Helper):} Exposing strictly 5 agent-safe tools over Streamable HTTP~\cite{mcp_spec} backed by a narrow privileged Unix-socket helper executing \texttt{iptables-nft} \texttt{DROP} and per-source \texttt{hashlimit} rules with automatic legitimate-client exemptions~\cite{netfilter_iptables}.
-    \item \textbf{Real-Time SOC Visualization \& 5-Beat Verification:} Delivering a FastAPI~\cite{fastapi_docs} + WebSocket + Chart.js~\cite{chartjs_docs} SOC Dashboard aligned 1-to-1 with the 5-Beat Live Demo Runbook (\texttt{docs/demo\_runbook.md}), Web Content Accessibility Guidelines (WCAG 2.1 AA) contrast standards~\cite{w3c_wcag21}, live kernel drop counters, HITL approval, anti-self-DoS rejection, and SHA-256 execution receipt inspection.
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt, topsep=2pt]
+    \item \textbf{Isolated Linux Network Lab:} Provisioning three namespaces (\texttt{ns-victim}, \texttt{ns-client}, \texttt{ns-attacker}) linked via bridge \texttt{br-cloud} (\texttt{10.200.0.0/24}, \nolinkurl{net.ipv4.conf.br-cloud.forwarding=0}) with single-IP and multi-source Distributed Denial-of-Service (DDoS) HTTP/UDP flood scripts.
+    \item \textbf{Split Network \& Application Telemetry:} Collecting 1-second sliding-window Network Interface Card (NIC) counters (\texttt{/proc/net/dev}), per-source IP distributions, HTTP/UDP rates, and continuous legitimate client probes (\texttt{10.200.0.20}).
+    \item \textbf{Local Machine Learning (ML) Anomaly Detection:} Scoring 6 traffic features on CPU via \texttt{StandardScaler} + \texttt{IsolationForest}~\cite{liu2008isolation,pedregosa2011scikit}, frozen-baseline Z-score indicators, and rule-based attack classification.
+    \item \textbf{A2A 1.0 Multi-Agent Orchestration:} Coordinating \texttt{AnalyzerAgent} (\texttt{:9101}), \texttt{ResponsePlannerAgent} (\texttt{:9102}), and \texttt{PolicyApprovalAgent} (\texttt{:9103}) via AgentCard discovery and JSON-RPC 2.0~\cite{a2a_spec,jsonrpc2}.
+    \item \textbf{Privilege-Separated MCP v2 Firewall Enforcement:} Exposing 5 agent-safe tools (\texttt{block\_ip}, \texttt{rate\_limit\_port}, etc.) over Streamable HTTP~\cite{mcp_spec} backed by a \texttt{CAP\_NET\_ADMIN} Unix-socket helper running \texttt{iptables-nft}~\cite{netfilter_iptables}.
+    \item \textbf{Real-Time SOC Visualization:} Delivering a FastAPI + WebSocket + Chart.js dashboard displaying live traffic, client latency recovery, Human-in-the-Loop (HITL) approval, kernel drop counters, and SHA-256 execution proofs.
 \end{itemize}

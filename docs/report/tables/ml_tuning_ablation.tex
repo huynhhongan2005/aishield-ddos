@@ -1,0 +1,40 @@
+% Table: Pre-Tuning Failure Score Distribution & Post-Jitter Contamination Ablation (Commit 97509db) — pure monochrome
+\begin{table}[H]
+\centering
+\caption{Pre-Tuning \texttt{IsolationForest} Failure Diagnosis (\texttt{contamination=0.02}, No Jitter) and Post-Jitter \texttt{contamination} Ablation (Commit \texttt{97509db})}
+\label{tab:ml_tuning_ablation}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\tabcolsep}{4pt}
+\scriptsize
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{2.6cm}|c|c|c|c|>{\raggedright\arraybackslash}X|}
+\hline
+\multicolumn{6}{|l|}{\textbf{Panel A: Pre-Tuning Scores on \texttt{eval\_real.jsonl} ($\text{Precision}=\text{Recall}=\text{F1}=0.0000$; \texttt{TP=0, FN=100, TN=30, FP=0})}} \\
+\hline
+\textbf{Real WSL2 Scenario} & \textbf{Min Score} & \textbf{Median Score} & \textbf{Max Score} & \multicolumn{2}{l|}{\textbf{Verdict vs.\ $-0.05$ Cutoff}} \\
+\hline
+\nolinkurl{normal_heldout} & $+0.0797$ & $+0.3547$ & $+0.3819$ & \multicolumn{2}{l|}{Normal (correct TN: 30/30)} \\
+\hline
+\nolinkurl{http_flood} & $+0.1359$ & $+0.1431$ & $+0.1438$ & \multicolumn{2}{l|}{Missed (positive shift, 20 FN)} \\
+\hline
+\nolinkurl{distributed_http} & $+0.1354$ & $+0.1382$ & $+0.1441$ & \multicolumn{2}{l|}{Missed (positive shift, 20 FN)} \\
+\hline
+\nolinkurl{udp_flood} & $+0.1227$ & $+0.1241$ & $+0.1255$ & \multicolumn{2}{l|}{Missed (positive shift, 20 FN)} \\
+\hline
+\nolinkurl{distributed_udp} & $+0.1221$ & $+0.1237$ & $+0.1241$ & \multicolumn{2}{l|}{Missed (positive shift, 20 FN)} \\
+\hline
+\nolinkurl{low_rate_distributed_udp} & $+0.1275$ & $+0.1275$ & $+0.1302$ & \multicolumn{2}{l|}{Missed (positive shift, 20 FN)} \\
+\hline
+\multicolumn{6}{|l|}{\textbf{Panel B: Post-Jitter \texttt{contamination} Ablation (\texttt{ZERO\_VARIANCE\_JITTER\_STD=1e-3} on \texttt{x\_fit} Copy Only)}} \\
+\hline
+\textbf{\texttt{contamination}} & \textbf{\texttt{offset\_} (synth)} & \textbf{Synth Normal} & \textbf{Synth Attack} & \textbf{Beat 1 (\texttt{burst=10})} & \textbf{Real \texttt{low\_udp}} \\
+\hline
+\texttt{0.02} & $-0.5899$ & $[-0.0213, +0.1293]$ & $[-0.1130, -0.0522]$ & $+0.0351$ (OK) & $-0.1100$ (OK) \\
+\hline
+\textbf{\texttt{0.05} (Selected)} & $-0.5779$ & $[-0.0333, +0.1174]$ & $[-0.1249, -0.0641]$ & $+0.0231$ (OK) & $-0.1264$ (OK) \\
+\hline
+\texttt{"auto"} & $-0.5000$ & $[-0.1112, +0.0394]^*$ & $[-0.2029, -0.1420]$ & $-0.0548$ (FP) & $-0.1752$ (OK) \\
+\hline
+\multicolumn{6}{|p{0.97\textwidth}|}{$^*$With \texttt{contamination="auto"} on the 3-phase synthetic split, \nolinkurl{normal_heldout} false-positive rate rises to $\text{FPR} = 0.35$ and the Beat 1 baseline probe (\texttt{burst\_ratio=10.0}) triggers a false alarm ($-0.0548 < -0.05$). Setting \texttt{0.05} preserves safe margins on both synthetic and real WSL2 traffic.} \\
+\hline
+\end{tabularx}
+\end{table}

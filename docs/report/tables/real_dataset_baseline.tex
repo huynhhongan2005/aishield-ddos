@@ -1,0 +1,45 @@
+% Table: Real WSL2 Namespace Dataset Composition & Frozen 120-Window BaselineStats — pure monochrome
+\begin{table}[H]
+\centering
+\caption{Real WSL2 Namespace ML Dataset Composition (\texttt{br-cloud}, Auto-Blocking Disabled) and Frozen 120-Window Clean \texttt{BaselineStats} (\texttt{--train-jsonl} Output in \texttt{models/baseline\_stats.json})}
+\label{tab:real_dataset_baseline}
+\renewcommand{\arraystretch}{1.16}
+\footnotesize
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{2.9cm}|c|>{\raggedright\arraybackslash}X|}
+\hline
+\multicolumn{4}{|l|}{\textbf{Panel A: Real WSL2 Namespace Dataset Composition (250 Total Windows = 120 Train + 130 Held-Out Eval)}} \\
+\hline
+\textbf{Dataset File} & \textbf{Scenario} & \textbf{Windows} & \textbf{Traffic Generation Parameters} \\
+\hline
+\nolinkurl{train_clean.jsonl} & Clean baseline & 120 & 60 s light (\texttt{interval=0.5s}) + 60 s busy (\texttt{0.1s}) from \texttt{ns-client} (\texttt{10.200.0.20}) \\
+\hline
+\nolinkurl{eval_real.jsonl} & \nolinkurl{normal_heldout} & 30 & Independent legitimate traffic (\texttt{interval=0.4s}) from \texttt{10.200.0.20} \\
+\hline
+\nolinkurl{eval_real.jsonl} & \nolinkurl{http_flood} & 20 & Single-IP HTTP flood (\texttt{10.200.0.50}), \texttt{concurrency=20} \\
+\hline
+\nolinkurl{eval_real.jsonl} & \nolinkurl{distributed_http} & 20 & 5-IP distributed HTTP flood (\texttt{10.200.0.50}\textendash\texttt{54}), \texttt{concurrency=25} \\
+\hline
+\nolinkurl{eval_real.jsonl} & \nolinkurl{udp_flood} & 20 & Single-IP UDP flood (\texttt{:9090/udp}), \texttt{500 pps} \\
+\hline
+\nolinkurl{eval_real.jsonl} & \nolinkurl{distributed_udp} & 20 & 5-IP distributed UDP flood (\texttt{10.200.0.50}\textendash\texttt{54}), \texttt{600 pps} \\
+\hline
+\nolinkurl{eval_real.jsonl} & \nolinkurl{low_rate_distributed_udp} & 20 & 5-IP low-rate UDP (\texttt{70 pps} $<$ static \texttt{100 pps} cutoff), \texttt{1200 B} payload \\
+\hline
+\multicolumn{4}{|l|}{\textbf{Panel B: Frozen 120-Window Clean \texttt{BaselineStats} (\texttt{models/baseline\_stats.json})}} \\
+\hline
+\textbf{Feature Name} & \textbf{Mean ($\mu_i$)} & \textbf{Std ($\sigma_i$)} & \textbf{Empirical Distribution Note} \\
+\hline
+\nolinkurl{http_rps} & 5.6833 & 3.7170 & Bimodal variation across light (\texttt{0.5s}) and busy (\texttt{0.1s}) client loads \\
+\hline
+\nolinkurl{udp_pps} & 0.0000 & 0.0000 & Zero-variance constant (clean baseline carries HTTP traffic only) \\
+\hline
+\nolinkurl{bytes_per_sec} & 5274.6639 & 3117.1521 & Scales proportionally with clean HTTP request throughput \\
+\hline
+\nolinkurl{src_ip_entropy_norm} & 0.0000 & 0.0000 & Zero-variance constant (single legitimate client IP \texttt{10.200.0.20}) \\
+\hline
+\nolinkurl{top_ip_share} & 1.0000 & 0.0000 & Zero-variance constant (single client accounts for 100\% share) \\
+\hline
+\nolinkurl{burst_ratio} & 3.0759 & 2.0582 & Elevated on 2\textendash 3 transition windows when switching \texttt{0.5s} $\to$ \texttt{0.1s} \\
+\hline
+\end{tabularx}
+\end{table}

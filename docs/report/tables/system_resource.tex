@@ -1,24 +1,25 @@
-% Table: System Resource (Matches Course Group Report Template)
-\begin{table}[htbp]
+% Uncaptioned 8-Row System Resource Table matching official DOCX template (pure monochrome)
+\begin{table}[H]
 \centering
-\caption{Experimental System Resources and Configuration}
-\label{tab:system_resource}
-\renewcommand{\arraystretch}{1.18}
+\renewcommand{\arraystretch}{1.2}
 \small
-\begin{tabularx}{\textwidth}{>{\bfseries}p{3.5cm} X}
-\toprule
-\rowcolor{tblheadbg}
-\textbf{Parameter} & \textbf{Specification} \\
-\midrule
-Host Hardware & 12th Gen Intel Core i7-12650H (16 logical CPUs), 3.7 GiB WSL2 RAM \\
-OS \& version & Ubuntu 26.04.1 LTS on WSL2~\cite{wsl2_networking} (Linux Kernel \texttt{6.6.87.2-microsoft-standard-WSL2}) with isolated \texttt{ip-netns} network namespaces \\
-Browser & Chromium / Google Chrome / Microsoft Edge (viewing SOC Dashboard at \texttt{http://127.0.0.1:8000} via WSL2 localhost forwarding~\cite{wsl2_networking}) \\
-IP address & Source IPs: Legitimate \texttt{10.200.0.20} (\texttt{ns-client}), Attacker \texttt{10.200.0.50}\textendash\texttt{54} (\texttt{ns-attacker}); Target IP/URL: \texttt{http://10.200.0.10:8080} and UDP \texttt{10.200.0.10:9090} (\texttt{ns-victim}); Gateway: \texttt{10.200.0.1} (\texttt{br-cloud}) \\
-Attacking type & Single-IP HTTP Flood (\texttt{:8080/tcp}), Distributed Multi-IP HTTP Flood, UDP Flood (\texttt{:9090/udp}), Distributed UDP Flood \\
-Language \& version & Python 3.12.16, Bash, HTML5/CSS3/JavaScript (ES6) \\
-AI Technology type & Local Unsupervised Anomaly Detection + Multi-Agent Orchestration (A2A 1.0 + MCP v2) \\
-Library & \texttt{scikit-learn} 1.10.0, \texttt{numpy} 2.5.5, \texttt{joblib} 1.6.0, \texttt{mcp} 2.3.0 (Official MCP Python SDK v2), \texttt{fastapi} 0.166.0~\cite{fastapi_docs}, \texttt{uvicorn} 0.56.0, \texttt{httpx} 0.29.0, \texttt{pydantic} 2.14.4, \texttt{PyYAML} 6.0.4, \texttt{pytest} 8.4.2, \texttt{ruff} 0.17.6, \texttt{Chart.js} 4.4.7~\cite{chartjs_docs} \\
-Algorithm & \texttt{StandardScaler} + \texttt{IsolationForest}~\cite{liu2008isolation,pedregosa2011scikit}, Frozen-Baseline Z-Score Deviation Indicators, Normalized Shannon Source-IP Entropy~\cite{shannon1948mathematical,lakhina2005mining,feinstein2003statistical}, Rule-Based Attack Classification, Netfilter \texttt{iptables-nft} \texttt{DROP} and per-source \texttt{hashlimit}~\cite{netfilter_iptables} \\
-\bottomrule
+\begin{tabularx}{\textwidth}{|>{\bfseries}p{3.8cm}|>{\raggedright\arraybackslash}X|}
+\hline
+OS \& version & Linux (Ubuntu 26.04.1 LTS on Windows Subsystem for Linux 2 [WSL2], Kernel \texttt{6.6.87.2-microsoft-standard-WSL2}; Intel Core i7-12650H 16 logical CPUs, 3.7 GiB RAM) with isolated \texttt{ip-netns} namespaces \\
+\hline
+Browser & Chromium / Google Chrome / Microsoft Edge (Security Operations Center [SOC] Dashboard at \nolinkurl{http://127.0.0.1:8000}) \\
+\hline
+IP address & Source IP: Legitimate \texttt{10.200.0.20} (\texttt{ns-client}), Attacker \texttt{10.200.0.50}\textendash\texttt{54} (\texttt{ns-attacker}); Target IP/URL: \nolinkurl{http://10.200.0.10:8080} and UDP \texttt{10.200.0.10:9090} (\texttt{ns-victim}); Gateway: \texttt{10.200.0.1} (\texttt{br-cloud}) \\
+\hline
+Attacking type & Single-IP HTTP Flood (\texttt{:8080/tcp}), Distributed Multi-IP HTTP Flood, UDP Flood (\texttt{:9090/udp}), Distributed UDP Flood, Low-Rate Distributed UDP Flood \\
+\hline
+Language \& version & Python 3.12.16, Bash, HTML5 / CSS3 / JavaScript (ES6) \\
+\hline
+AI Technology type & Local Unsupervised Anomaly Detection + Multi-Agent Orchestration (Agent2Agent [A2A] 1.0 + Model Context Protocol [MCP] v2) \\
+\hline
+Library & \texttt{scikit-learn}~\cite{pedregosa2011scikit}, \texttt{numpy}, \texttt{joblib}, \texttt{mcp}~\cite{mcp_spec}, \texttt{fastapi}, \texttt{uvicorn}, \texttt{httpx}, \texttt{pydantic}, \texttt{PyYAML}, \texttt{pytest}, \texttt{Chart.js} \\
+\hline
+Algorithm & \texttt{StandardScaler} + \texttt{IsolationForest}~\cite{liu2008isolation}, Frozen-Baseline Z-Score Deviation Indicators, Normalized Shannon Source-IP Entropy~\cite{shannon1948mathematical}, Rule-Based Attack Classification, Netfilter \texttt{iptables-nft} DROP \& per-source \texttt{hashlimit}~\cite{netfilter_iptables} \\
+\hline
 \end{tabularx}
 \end{table}

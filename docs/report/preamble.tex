@@ -1,17 +1,19 @@
-% Shared LaTeX Preamble for AIShield DDoS Academic Group Project Report
-% Clean, straight sans-serif typography (Carlito) with restrained neutral palette
+% Minimalist Monochrome LaTeX Preamble matching 2611-00-group project Report format.docx
+% Classic Times New Roman typography (mathptmx + tgtermes), pure black-on-white body
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage[sfdefault,lf]{carlito}
+\usepackage{mathptmx}
+\usepackage{tgtermes}
+\renewcommand{\ttdefault}{cmtt}
 \usepackage{microtype}
 \DisableLigatures[-]{encoding = *, family = tt*}
 \usepackage{setspace}
-\setstretch{1.15}
+\setstretch{1.12}
 
 \usepackage{geometry}
-\geometry{a4paper, top=2.4cm, bottom=2.4cm, left=2.4cm, right=2.4cm, headheight=17pt}
+\geometry{a4paper, top=2.4cm, bottom=2.4cm, left=2.4cm, right=2.4cm}
 
-\setlength{\parskip}{5pt}
+\setlength{\parskip}{4pt}
 \setlength{\parindent}{0pt}
 \setlength{\emergencystretch}{1.8em}
 
@@ -20,99 +22,71 @@
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{array}
-\usepackage{multirow}
 \usepackage{float}
+\usepackage{placeins}
 \usepackage{enumitem}
-\usepackage[table]{xcolor}
+\usepackage{xcolor}
+% Ultra-soft pastel tints used exclusively for vector architecture/topology diagrams
+\definecolor{diagblue}{RGB}{241,246,252}
+\definecolor{diagblueb}{RGB}{74,111,165}
+\definecolor{diagamber}{RGB}{253,248,239}
+\definecolor{diagamberb}{RGB}{166,120,62}
+\definecolor{diagrose}{RGB}{252,243,243}
+\definecolor{diagroseb}{RGB}{165,78,78}
+\definecolor{diaggreen}{RGB}{241,249,244}
+\definecolor{diaggreenb}{RGB}{68,128,92}
 \usepackage{listings}
 \usepackage{titlesec}
-\usepackage{fancyhdr}
 \usepackage{caption}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{cite}
 \usepackage{url}
 \def\UrlBreaks{\do\/\do-\do\_\do\.\do\=\do\,\do\:\do\(}
-\usepackage{hyperref}
-
-% Restrained, publication-grade neutral color palette (no flashy/neon accents)
-\definecolor{inkblack}{RGB}{29,29,31}
-\definecolor{mutedink}{RGB}{75,85,99}
-\definecolor{accentnavy}{RGB}{30,58,95}
-\definecolor{rulegray}{RGB}{209,213,219}
-\definecolor{tblheadbg}{RGB}{244,246,248}
-\definecolor{codebg}{RGB}{248,249,250}
-\definecolor{codecomment}{RGB}{45,106,79}
-\definecolor{codekeyword}{RGB}{30,58,95}
-\definecolor{codestring}{RGB}{71,85,105}
-\definecolor{codegray}{RGB}{107,114,128}
-
-% Subtle muted fills and borders for vector architecture diagrams
-\definecolor{tier1bg}{RGB}{240,245,250}
-\definecolor{tier2bg}{RGB}{251,247,240}
-\definecolor{tier3bg}{RGB}{251,243,243}
-\definecolor{kernelbg}{RGB}{240,249,244}
-\definecolor{borderblue}{RGB}{51,92,140}
-\definecolor{borderamber}{RGB}{168,107,38}
-\definecolor{borderred}{RGB}{166,58,58}
-\definecolor{bordergreen}{RGB}{46,125,82}
-
-\AtBeginDocument{\color{inkblack}}
+\usepackage[hidelinks]{hyperref}
 
 \hypersetup{
     pdftitle={AIShield DDoS: AI + Legacy Hybrid Security System for Cloud DDoS Mitigation with Visualization},
     pdfauthor={Ho Vi Khang, Nguyen Anh Thi, Huynh Hong An},
-    colorlinks=true,
-    linkcolor=accentnavy,
-    filecolor=accentnavy,
-    urlcolor=accentnavy,
-    citecolor=accentnavy,
     breaklinks=true
 }
 
-% Clean section typography with subtle hairline rule
+% Plain page style (page number centered at bottom, zero header bars)
+\pagestyle{plain}
+
+% Plain bold black headings matching official DOCX template hierarchy
 \titleformat{\section}
-    {\Large\bfseries\color{accentnavy}}
-    {\thesection.}{0.6em}{}
-    [\vspace{2pt}{\color{rulegray}\titlerule[0.6pt]}]
-\titlespacing*{\section}{0pt}{18pt}{8pt}
+    {\fontsize{13.5}{16}\selectfont\bfseries\color{black}}
+    {\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{14pt}{5pt}
 
 \titleformat{\subsection}
-    {\large\bfseries\color{inkblack}}
-    {\thesubsection}{0.6em}{}
-\titlespacing*{\subsection}{0pt}{14pt}{5pt}
+    {\fontsize{11.5}{14}\selectfont\bfseries\color{black}}
+    {\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{10pt}{3pt}
 
 \titleformat{\paragraph}[runin]
-    {\normalsize\bfseries\color{inkblack}}
+    {\normalsize\bfseries\color{black}}
     {}{0pt}{}
-\titlespacing*{\paragraph}{0pt}{8pt}{0.5em}
+\titlespacing*{\paragraph}{0pt}{6pt}{0.4em}
 
-% Clean running header and page footer
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[L]{\footnotesize\color{mutedink}AIShield DDoS --- Group Project Report}
-\fancyhead[R]{\footnotesize\color{mutedink}\nouppercase{\leftmark}}
-\fancyfoot[C]{\footnotesize\color{mutedink}\thepage}
-\renewcommand{\headrulewidth}{0.4pt}
-\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
-\renewcommand{\footrulewidth}{0pt}
-
-% Crisp figure and table captions
+% Clean monochrome captions (raggedright prevents stretched inter-word gaps)
 \captionsetup{
     font=small,
-    labelfont={bf,color=inkblack},
-    textfont={color=mutedink},
+    labelfont=bf,
+    textfont=normalfont,
     justification=raggedright,
     singlelinecheck=true,
-    skip=6pt
+    skip=5pt
 }
 
-% Clean, low-noise code listing style (no line numbers)
+% Pure monochrome code listing style (white background, thin border, no line numbers, no syntax colors)
 \lstdefinestyle{codestyle}{
-    backgroundcolor=\color{codebg},
-    commentstyle=\color{codecomment},
-    keywordstyle=\color{codekeyword}\bfseries,
-    stringstyle=\color{codestring},
-    basicstyle=\ttfamily\footnotesize\color{inkblack},
+    backgroundcolor=\color{white},
+    basicstyle=\ttfamily\footnotesize\color{black},
+    commentstyle=\color{black},
+    keywordstyle=\color{black},
+    stringstyle=\color{black},
     columns=flexible,
     breakatwhitespace=false,
     breaklines=true,
@@ -124,42 +98,29 @@
     framexleftmargin=4pt,
     framexrightmargin=4pt,
     framesep=5pt,
-    aboveskip=10pt,
-    belowskip=8pt,
+    aboveskip=7pt,
+    belowskip=6pt,
     showspaces=false,
     showstringspaces=false,
     showtabs=false,
     tabsize=4,
     frame=single,
-    rulecolor=\color{rulegray}
+    rulecolor=\color{black!45}
 }
 \lstset{style=codestyle}
 
-% Helper macro for graceful screenshot inclusion with clean subtle frame
-\newcommand{\includeScreenshotOrPlaceholder}[5]{%
-    % #1: filename inside figures/ (e.g. soc_beat1_baseline.png)
-    % #2: width (e.g. 0.94\textwidth)
-    % #3: short caption for List of Figures
-    % #4: full caption
-    % #5: label
+% Helper macro for clean monochrome-framed screenshots
+\newcommand{\includeScreenshot}[4]{%
+    % #1: filename inside figures/
+    % #2: width
+    % #3: caption
+    % #4: label
     \begin{figure}[H]
         \centering
-        \IfFileExists{figures/#1}{%
-            \setlength{\fboxsep}{2pt}%
-            \setlength{\fboxrule}{0.5pt}%
-            \fcolorbox{rulegray}{white}{\includegraphics[width=#2]{figures/#1}}%
-        }{%
-            \fcolorbox{rulegray}{codebg}{%
-                \begin{minipage}[c][4.0cm][c]{0.88\textwidth}
-                    \centering
-                    \color{codegray}
-                    \textbf{[Screenshot Placeholder: \texttt{\detokenize{docs/report/figures/#1}}]}\\[0.25cm]
-                    \small Capture this view during live WSL2 demo and save as \texttt{\detokenize{docs/report/figures/#1}},\\
-                    then re-run \texttt{make report} to embed automatically.
-                \end{minipage}%
-            }%
-        }
-        \caption[#3]{#4}
-        \label{#5}
+        \setlength{\fboxsep}{1.5pt}%
+        \setlength{\fboxrule}{0.4pt}%
+        \fcolorbox{black!35}{white}{\includegraphics[width=#2]{figures/#1}}%
+        \caption{#3}
+        \label{#4}
     \end{figure}
 }
